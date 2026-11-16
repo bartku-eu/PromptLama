@@ -18,6 +18,9 @@ internal sealed class AppSettings
     public string Host { get; set; } = DefaultHost;
     public int Port { get; set; } = DefaultPort;
 
+    /// <summary>Nazwa wyświetlana w dymkach wiadomości użytkownika. Pusta oznacza „Ty”.</summary>
+    public string Nickname { get; set; } = string.Empty;
+
     public double? WindowWidth { get; set; }
     public double? WindowHeight { get; set; }
 
@@ -31,6 +34,9 @@ internal sealed class AppSettings
     [JsonIgnore]
     public int NormalizedPort => Port is >= 1 and <= 65535 ? Port : DefaultPort;
 
+    [JsonIgnore]
+    public string NormalizedNickname => string.IsNullOrWhiteSpace(Nickname) ? string.Empty : Nickname.Trim();
+
     public Uri ToBaseAddress() => new UriBuilder(NormalizedScheme, NormalizedHost, NormalizedPort).Uri;
 
     public AppSettings Clone() => new()
@@ -39,6 +45,7 @@ internal sealed class AppSettings
         Scheme = Scheme,
         Host = Host,
         Port = Port,
+        Nickname = Nickname,
         WindowWidth = WindowWidth,
         WindowHeight = WindowHeight
     };
@@ -84,6 +91,7 @@ internal static class SettingsStore
             settings.Scheme = settings.NormalizedScheme;
             settings.Host = settings.NormalizedHost;
             settings.Port = settings.NormalizedPort;
+            settings.Nickname = settings.NormalizedNickname;
             return settings;
         }
         catch (Exception exception) when (exception is IOException or JsonException or UnauthorizedAccessException)

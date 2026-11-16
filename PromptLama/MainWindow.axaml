@@ -1,7 +1,7 @@
 ﻿<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="using:PromptLama" xmlns:chrome="using:Avalonia.Controls.Chrome" x:Class="PromptLama.MainWindow"
         Title="PromptLama" Icon="/PromptLama.ico" Width="1440" Height="920" MinWidth="1080" MinHeight="700"
-        Background="#FAFAF5" FontFamily="avares://PromptLama/Assets#Pixelify Sans" FontSize="14"
+        Background="#FAFAF5" FontFamily="{StaticResource RetroFont}" FontSize="14"
         WindowStartupLocation="CenterScreen" WindowDecorations="BorderOnly"
         ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="40">
 
@@ -27,10 +27,10 @@
     <Grid Grid.Row="0" Grid.Column="1" ColumnDefinitions="*,Auto">
       <Border Background="Transparent" chrome:WindowDecorationProperties.ElementRole="TitleBar" />
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" Margin="0,0,8,0" VerticalAlignment="Center">
-        <Button Classes="caption" Click="MinimizeWindow_Click" ToolTip.Tip="Minimalizuj" AutomationProperties.Name="Minimalizuj okno">
+        <Button Classes="caption minimize" Click="MinimizeWindow_Click" ToolTip.Tip="Minimalizuj" AutomationProperties.Name="Minimalizuj okno">
           <Border Width="10" Height="1.4" Background="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" VerticalAlignment="Center" />
         </Button>
-        <Button Name="MaximizeWindowButton" Classes="caption" Click="MaximizeWindow_Click" ToolTip.Tip="Maksymalizuj" AutomationProperties.Name="Maksymalizuj lub przywróć okno">
+        <Button Name="MaximizeWindowButton" Classes="caption maximize" Click="MaximizeWindow_Click" ToolTip.Tip="Maksymalizuj" AutomationProperties.Name="Maksymalizuj lub przywróć okno">
           <Path Name="MaximizeWindowIcon" Width="10" Height="10" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.3" Data="M 1,1 L 11,1 L 11,11 L 1,11 Z" />
         </Button>
         <Button Classes="caption close" Click="CloseWindow_Click" ToolTip.Tip="Zamknij" AutomationProperties.Name="Zamknij aplikację">
@@ -48,8 +48,8 @@
             <Image Source="/PromptLama_Head.png" Width="32" Height="35" Stretch="Uniform" VerticalAlignment="Center" />
             <StackPanel VerticalAlignment="Center" Spacing="0">
               <StackPanel Orientation="Horizontal">
-                <TextBlock Text="Prompt" FontSize="21" FontWeight="Bold" Foreground="#1B1B16" VerticalAlignment="Center" />
-                <TextBlock Text="Lama" FontSize="21" FontWeight="Bold" Foreground="#7CB342" VerticalAlignment="Center" />
+                <TextBlock Text="Prompt" FontFamily="{StaticResource PixelFont}" FontSize="22" FontWeight="Bold" Foreground="#1B1B16" VerticalAlignment="Center" />
+                <TextBlock Text="Lama" FontFamily="{StaticResource PixelFont}" FontSize="22" FontWeight="Bold" Foreground="#7CB342" VerticalAlignment="Center" />
               </StackPanel>
               <TextBlock Text="Lokalny czat z Ollama" FontSize="12" Foreground="#6F6F63" Margin="0,-2,0,0" />
             </StackPanel>
@@ -120,11 +120,11 @@
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
                   <Button Click="CopyConversation_Click" Classes="iconBtn" Width="26" Height="26" Margin="2,0,0,0"
                           ToolTip.Tip="Kopiuj całą rozmowę" AutomationProperties.Name="Kopiuj całą rozmowę">
-                    <Path Width="13" Height="13" Stretch="Uniform" Fill="#6F6F63" Data="{StaticResource IconCopy}" />
+                    <Path Width="14" Height="14" Stretch="Uniform" Fill="#5E8C2C" Data="{StaticResource IconCopy}" />
                   </Button>
                   <Button Name="TranscriptSelectionButton" Click="ToggleTranscriptSelection_Click" Classes="iconBtn" Width="26" Height="26"
                           ToolTip.Tip="Pokaż rozmowę jako zwykły tekst" AutomationProperties.Name="Przełącz widok zwykłego tekstu" IsEnabled="False">
-                    <Path Width="13" Height="13" Stretch="Uniform" Fill="#6F6F63" Data="{StaticResource IconTranscript}" />
+                    <Path Width="14" Height="14" Stretch="Uniform" Fill="#5E8C2C" Data="{StaticResource IconTranscript}" />
                   </Button>
                 </StackPanel>
               </Grid>
@@ -139,7 +139,7 @@
                 <Image Source="/PromptLama_Head.png" Width="18" Height="20" Stretch="Uniform" VerticalAlignment="Center"
                        HorizontalAlignment="Left" Margin="14,0,0,0" IsHitTestVisible="False" />
               </Grid>
-              <StackPanel Name="CapabilityPanel" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center" Margin="4,0,0,0" />
+              <StackPanel Name="CapabilityPanel" Orientation="Horizontal" Spacing="9" VerticalAlignment="Center" Margin="6,0,0,0" />
               <Border Width="1" Height="26" Background="#DDDBCF" Margin="6,0,6,0" VerticalAlignment="Center" />
               <Button Name="ConnectionButton" Classes="iconBtn" Width="36" Height="36" Click="RefreshModels_Click">
                 <Path Name="ConnectionIcon" Width="17" Height="17" Stretch="Uniform" Stroke="#8E8E82" StrokeThickness="1.6"
@@ -157,8 +157,8 @@
               <Image Source="/PromptLama.png" Width="168" Height="168" Stretch="Uniform" HorizontalAlignment="Center" />
 
               <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,-4,0,0">
-                <TextBlock Text="Prompt" FontSize="50" FontWeight="Bold" Foreground="#1B1B16" />
-                <TextBlock Text="Lama" FontSize="50" FontWeight="Bold" Foreground="#7CB342" />
+                <TextBlock Text="Prompt" FontFamily="{StaticResource PixelFont}" FontSize="52" FontWeight="Bold" Foreground="#1B1B16" />
+                <TextBlock Text="Lama" FontFamily="{StaticResource PixelFont}" FontSize="52" FontWeight="Bold" Foreground="#7CB342" />
               </StackPanel>
 
               <TextBlock Text="Lokalny asystent AI z mocą Ollama" FontSize="17" Foreground="#3A3A33"
@@ -167,7 +167,7 @@
               <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="10" Margin="0,38,0,0">
                 <Path Width="12" Height="20" Stretch="Uniform" Stroke="#7CB342" StrokeThickness="2.6"
                       StrokeLineCap="Round" StrokeJoin="Round" VerticalAlignment="Center" Data="{StaticResource IconChevron}" />
-                <TextBlock Text="Zacznij nową rozmowę" FontSize="30" FontWeight="Bold" Foreground="#1B1B16" VerticalAlignment="Center" />
+                <TextBlock Text="Zacznij nową rozmowę" FontFamily="{StaticResource PixelFont}" FontSize="28" FontWeight="Bold" Foreground="#1B1B16" VerticalAlignment="Center" />
               </StackPanel>
 
               <TextBlock Name="WelcomeDescription" Text="Wybierz model u góry i wpisz wiadomość, aby rozpocząć."
@@ -293,6 +293,17 @@
 
             <Border Classes="card" Padding="22">
               <StackPanel Spacing="10">
+                <TextBlock Text="PROFIL" Foreground="#7A7A6E" FontSize="11" LetterSpacing="1" />
+                <TextBlock Text="Twój nick w rozmowach" Foreground="#3A3A33" FontSize="14" FontWeight="Bold" />
+                <TextBlock Text="Zamiast „Ty” w dymkach Twoich wiadomości pojawi się ta nazwa. Zostaw puste, aby wrócić do „Ty”."
+                           Foreground="#5F5F55" FontSize="12" TextWrapping="Wrap" />
+                <TextBox Name="NicknameInput" MaxLength="32" Height="38" Width="280" HorizontalAlignment="Left"
+                         PlaceholderText="np. Bartek" ToolTip.Tip="Maksymalnie 32 znaki." />
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card" Padding="22">
+              <StackPanel Spacing="10">
                 <TextBlock Text="HISTORIA ROZMÓW" Foreground="#7A7A6E" FontSize="11" LetterSpacing="1" />
                 <TextBlock Text="Twoje rozmowy zostają na tym urządzeniu." Foreground="#3A3A33" FontSize="14" />
                 <SelectableTextBlock Name="HistoryPathLabel" Foreground="#8E8E82" FontSize="11" TextWrapping="Wrap" />
@@ -304,8 +315,8 @@
               <StackPanel Spacing="10">
                 <TextBlock Text="O APLIKACJI" Foreground="#7A7A6E" FontSize="11" LetterSpacing="1" />
                 <StackPanel Orientation="Horizontal">
-                  <TextBlock Text="Prompt" FontSize="20" FontWeight="Bold" Foreground="#1B1B16" />
-                  <TextBlock Text="Lama" FontSize="20" FontWeight="Bold" Foreground="#7CB342" />
+                  <TextBlock Text="Prompt" FontFamily="{StaticResource PixelFont}" FontSize="21" FontWeight="Bold" Foreground="#1B1B16" />
+                  <TextBlock Text="Lama" FontFamily="{StaticResource PixelFont}" FontSize="21" FontWeight="Bold" Foreground="#7CB342" />
                 </StackPanel>
                 <TextBlock Text="Minimalistyczny desktopowy czat z lokalnymi modelami AI przez Ollama. Rozmowy, załączniki i ustawienia zostają na Twoim komputerze."
                            TextWrapping="Wrap" Foreground="#5F5F55" FontSize="13" LineHeight="21" />

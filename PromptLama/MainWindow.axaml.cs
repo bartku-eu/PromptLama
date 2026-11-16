@@ -150,6 +150,12 @@ public partial class MainWindow : Window
         SettingsView.IsVisible = false;
         ChatView.IsVisible = true;
 
+        // Dymki odświeżamy po powrocie, bo zapis ustawień mógł zmienić nick przy ukrytym czacie.
+        if (_conversation.Count > 0)
+        {
+            RenderChatMessages(_activeChat);
+        }
+
         try
         {
             var endpoint = GetBaseAddress().AbsoluteUri;
@@ -172,6 +178,7 @@ public partial class MainWindow : Window
         SchemePicker.SelectedIndex = string.Equals(_settings.NormalizedScheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) ? 1 : 0;
         HostInput.Text = _settings.NormalizedHost;
         PortInput.Text = _settings.NormalizedPort.ToString(CultureInfo.InvariantCulture);
+        NicknameInput.Text = _settings.NormalizedNickname;
     }
 
     private void ApplySavedWindowSize()
@@ -196,6 +203,7 @@ public partial class MainWindow : Window
             settings.Port = port;
         }
 
+        settings.Nickname = (NicknameInput.Text ?? string.Empty).Trim();
         return settings;
     }
 
@@ -291,7 +299,7 @@ public partial class MainWindow : Window
         try
         {
             PersistSettings(silent: false);
-            ShowSettingsStatus("Ustawienia połączenia zostały zapisane.", false);
+            ShowSettingsStatus("Ustawienia zostały zapisane.", false);
         }
         catch (Exception exception)
         {
@@ -301,6 +309,9 @@ public partial class MainWindow : Window
 
         await RefreshModelsAsync();
     }
+
+    private string UserDisplayName =>
+        string.IsNullOrWhiteSpace(_settings.NormalizedNickname) ? "Ty" : _settings.NormalizedNickname;
 
     // ----- Rozmowy -----
 
@@ -777,12 +788,12 @@ public partial class MainWindow : Window
             : "Wybrany model nie zgłasza obsługi narzędzi, więc Web Search jest wyłączony.");
     }
 
-    private Border CreateCapabilityBadge((string Key, string GeometryKey, string Title, string Description) capability, bool supported)
+    private Control CreateCapabilityBadge((string Key, string GeometryKey, string Title, string Description) capability, bool supported)
     {
         var icon = new Avalonia.Controls.Shapes.Path
         {
-            Width = 16,
-            Height = 16,
+            Width = 18,
+            Height = 18,
             Stretch = Stretch.Uniform,
             Fill = new SolidColorBrush(Color.Parse(supported ? "#1B1B16" : "#C4C2B4")),
             HorizontalAlignment = HorizontalAlignment.Center,
@@ -790,17 +801,6 @@ public partial class MainWindow : Window
         };
 
         if (TryGetGeometry(capability.GeometryKey) is { } geometry) icon.Data = geometry;
-
-        var badge = new Border
-        {
-            Width = 36,
-            Height = 36,
-            CornerRadius = new CornerRadius(9),
-            Background = new SolidColorBrush(Color.Parse("#FFFFFF")),
-            BorderBrush = new SolidColorBrush(Color.Parse("#DDDBCF")),
-            BorderThickness = new Thickness(1),
-            Child = icon
-        };
 
         var tip = new StackPanel { MaxWidth = 250, Spacing = 3 };
         tip.Children.Add(new TextBlock
@@ -817,8 +817,8 @@ public partial class MainWindow : Window
             TextWrapping = TextWrapping.Wrap,
             Foreground = new SolidColorBrush(Color.Parse("#5A5A4E"))
         });
-        ToolTip.SetTip(badge, tip);
-        return badge;
+        ToolTip.SetTip(icon, tip);
+        return icon;
     }
 
     private Geometry? TryGetGeometry(string key)
@@ -1118,7 +1118,7 @@ public partial class MainWindow : Window
 
     private string BuildConversationTranscript() => string.Join(Environment.NewLine + Environment.NewLine, _conversation.Select(message =>
     {
-        var author = message.Role == "user" ? "Ty" : "PromptLama";
+        var author = message.Role == "user" ? UserDisplayName : "PromptLama";
         var content = message.Role == "user" ? message.DisplayContent ?? message.Content : message.Content;
         return $"{author}:\n{content}";
     }));
@@ -1134,7 +1134,7 @@ public partial class MainWindow : Window
         foreach (var message in chat.Messages)
         {
             var isUser = message.Role == "user";
-            var card = CreateMessageCard(isUser ? "Ty" : "PROMPTLAMA", message.DisplayContent ?? message.Content, isUser, _isPrivateMode);
+            var card = CreateMessageCard(isUser ? UserDisplayName : "PROMPTLAMA", message.DisplayContent ?? message.Content, isUser, _isPrivateMode);
             if (ReferenceEquals(message, chat.Messages.LastOrDefault()) && !isUser && _streamingResponses.TryGetValue(chat.Id, out var update))
                 UpdateStreamingMessageCard(card, update, _isPrivateMode);
             MessageList.Children.Add(card);
@@ -1429,8 +1429,19 @@ public partial class MainWindow : Window
             Text = author, FontSize = 11, FontWeight = FontWeight.Bold, LetterSpacing = 1, VerticalAlignment = VerticalAlignment.Center,
             Foreground = Brush.Parse(isUser ? "#6F6F63" : "#5E8C2C")
         });
-        var copy = new Button { Content = "⧉", Tag = message, Padding = new Thickness(6, 1), FontSize = 13, Foreground = Brush.Parse("#8E8E82") };
-        copy.Classes.Add("nav");
+        var copyIcon = new Avalonia.Controls.Shapes.Path
+        {
+            Width = 13,
+            Height = 13,
+            Stretch = Stretch.Uniform,
+            Fill = Brush.Parse("#5E8C2C"),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        if (TryGetGeometry("IconCopy") is { } copyGeometry) copyIcon.Data = copyGeometry;
+
+        var copy = new Button { Content = copyIcon, Tag = message, Width = 26, Height = 24, Padding = new Thickness(0) };
+        copy.Classes.Add("iconBtn");
         ToolTip.SetTip(copy, "Kopiuj wiadomość");
         copy.Click += CopyText_Click;
         Grid.SetColumn(copy, 1);
@@ -1441,13 +1452,14 @@ public partial class MainWindow : Window
 
         return new Border
         {
-            Background = isUser ? Brush.Parse("#EFF5E4") : Brushes.Transparent,
-            BorderBrush = isUser ? Brush.Parse("#CBE59B") : Brushes.Transparent,
-            BorderThickness = new Thickness(isUser ? 1 : 0),
-            CornerRadius = new CornerRadius(isUser ? 8 : 0),
-            Padding = isUser ? new Thickness(16, 12, 16, 12) : new Thickness(0),
+            Background = isUser ? Brush.Parse("#EFF5E4") : Brush.Parse("#F2F1EA"),
+            BorderBrush = isUser ? Brush.Parse("#CBE59B") : Brush.Parse("#DEDCCF"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(16, 12, 16, 12),
             Child = content,
-            MaxWidth = isUser ? 660 : 880,
+            MaxWidth = isUser ? 660 : 820,
+            MinWidth = isUser ? 0 : 520,
             HorizontalAlignment = isUser ? HorizontalAlignment.Right : HorizontalAlignment.Left,
             Margin = new Thickness(isUser ? 44 : 0, 0, isUser ? 0 : 44, 18)
         };
@@ -1485,8 +1497,10 @@ public partial class MainWindow : Window
             FontFamily = new FontFamily("Cascadia Code,Consolas,DejaVu Sans Mono,monospace"), FontSize = 12,
             Foreground = Brush.Parse("#E7E5D8"), Background = Brush.Parse("#26261F"), Padding = new Thickness(6, 9),
             Height = Math.Clamp((code.Count(character => character == '\n') + 1) * 19 + 24, 60, 420),
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Visible
         };
+        // Pasek przewijania nie chowa się po przewinięciu, więc szerokość bloku nie skacze.
+        ScrollViewer.SetAllowAutoHide(editor, false);
         editor.TextArea.TextView.LineTransformers.Add(new CodeColorizer());
         editor.AddHandler(PointerWheelChangedEvent, (_, e) =>
         {

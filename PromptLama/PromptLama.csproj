@@ -27,7 +27,7 @@
     <AvaloniaResource Include="PromptLama.ico" />
     <AvaloniaResource Include="PromptLama.png" />
     <AvaloniaResource Include="PromptLama_Head.png" />
-    <AvaloniaResource Include="Assets\PixelifySans.ttf" />
+    <AvaloniaResource Include="Assets\*.ttf" />
     <Content Include="tessdata\pol.traineddata" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="tessdata\LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>

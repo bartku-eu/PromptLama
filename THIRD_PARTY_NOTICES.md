@@ -7,7 +7,8 @@ Kod PromptLama korzysta z następujących projektów. Ich licencje pozostają ni
 | Avalonia UI 12.1.4 i motyw Fluent | Wieloplatformowy interfejs Windows/Linux | MIT — https://github.com/AvaloniaUI/Avalonia |
 | AvaloniaEdit 12.0.0 | Widok kodu, zaznaczanie, przewijanie | MIT — https://github.com/AvaloniaUI/AvaloniaEdit |
 | Inter | Czcionka interfejsu w oryginalnym projekcie | SIL Open Font License 1.1 — https://github.com/rsms/inter |
-| Pixelify Sans | Dołączona czcionka retro interfejsu | SIL Open Font License 1.1 — https://github.com/google/fonts/tree/main/ofl/pixelifysans |
+| Pixelify Sans | Dołączona czcionka retro logotypu | SIL Open Font License 1.1 — https://github.com/google/fonts/tree/main/ofl/pixelifysans |
+| Space Mono | Dołączona czcionka tekstu interfejsu | SIL Open Font License 1.1 — https://github.com/google/fonts/tree/main/ofl/spacemono |
 | SkiaSharp / HarfBuzzSharp | Renderowanie grafiki i tekstu | Licencje projektów oraz bibliotek natywnych — https://github.com/mono/SkiaSharp |
 | Tmds.DBus.Protocol | Integracja z pulpitem Linux | MIT — https://github.com/tmds/Tmds.DBus |
 | Markdig | Parser Markdown | BSD-2-Clause — https://github.com/xoofx/markdig |

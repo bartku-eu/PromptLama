@@ -20,6 +20,7 @@ PromptLama to lekki klient Ollama na Windows i Linux, zbudowany w Avalonia UI. I
 - **Załączniki** — obrazy (modele z Vision), pliki tekstowe, PDF (z odczytem tekstu i OCR) oraz przeciąganie plików na okno.
 - **Web Search** i **Thinking** — włączane tylko wtedy, gdy wybrany model faktycznie zgłasza obsługę narzędzi lub rozumowania.
 - **Wskaźniki możliwości modelu** — Vision / Thinking / Tools. Czarna ikona oznacza możliwość potwierdzoną przez API Ollama, szara brak potwierdzenia. Ikony są wyłącznie informacją.
+- **Twój nick w rozmowach** — w Ustawieniach ustawisz nazwę wyświetlaną w dymkach Twoich wiadomości zamiast „Ty”.
 - **Konfigurowalny serwer Ollama** — domyślnie `http://localhost:11434`, z możliwością ustawienia własnego schematu, hosta i portu. Ustawienia są zapisywane atomowo i wczytywane przed inicjalizacją połączenia, więc przetrwają restart aplikacji.
 - **Renderer Markdown** z blokami kodu, kolorowaniem składni, kopiowaniem i pobieraniem.
 
@@ -65,7 +66,7 @@ Domyślnie aplikacja łączy się z `http://localhost:11434`. Aby użyć innego 
 Ustawienia trafiają do `%LOCALAPPDATA%\PromptLama\settings.json` (Windows) lub `~/.local/share/PromptLama/settings.json` (Linux). Zapis jest atomowy — przerwanie procesu nie zostawia uszkodzonego pliku.
 
 <p align="center">
-  <img src="docs/screenshots/settings.png" alt="Ustawienia połączenia z Ollama" width="900" />
+  <img src="docs/screenshots/settings.png" alt="Ustawienia połączenia z Ollama i nick użytkownika" width="900" />
 </p>
 
 ## Prywatność
@@ -94,7 +95,7 @@ Projekt powstał jako niezależny fork aplikacji Promptly i korzysta z tych samy
 
 Oryginalny projekt nie zawierał pliku `LICENSE`, dlatego PromptLama również go nie dołącza — prawa do kodu pozostają u autorów oryginału. Jeśli planujesz redystrybucję, skontaktuj się z autorem w celu ustalenia warunków.
 
-Czcionka **Pixelify Sans** jest objęta licencją SIL Open Font License 1.1 (plik w `licenses/PixelifySans-OFL.txt`).
+Czcionki **Pixelify Sans** (logotyp) i **Space Mono** (tekst interfejsu) są objęte licencją SIL Open Font License 1.1 — pliki w `licenses/PixelifySans-OFL.txt` i `licenses/SpaceMono-OFL.txt`.
 
 ---
 

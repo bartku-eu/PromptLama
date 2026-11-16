@@ -3,6 +3,7 @@
              x:Class="PromptLama.App" RequestedThemeVariant="Light">
   <Application.Resources>
     <FontFamily x:Key="PixelFont">avares://PromptLama/Assets#Pixelify Sans</FontFamily>
+    <FontFamily x:Key="RetroFont">avares://PromptLama/Assets#Space Mono</FontFamily>
     <FontFamily x:Key="MonoFont">Cascadia Mono,Consolas,DejaVu Sans Mono,monospace</FontFamily>
 
     <SolidColorBrush x:Key="Ink" Color="#1B1B16" />
@@ -95,7 +96,7 @@
     <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
 
     <Style Selector="Window">
-      <Setter Property="FontFamily" Value="{StaticResource PixelFont}" />
+      <Setter Property="FontFamily" Value="{StaticResource RetroFont}" />
     </Style>
 
     <Style Selector="ScrollViewer"><Setter Property="AllowAutoHide" Value="True" /></Style>
@@ -203,7 +204,7 @@
       <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
     <Style Selector="Button.iconBtn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="#E9E7DC" />
+      <Setter Property="Background" Value="#EDF3E2" />
     </Style>
     <Style Selector="Button.iconBtn.active /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="#E6F0D3" />
@@ -242,6 +243,23 @@
     <Style Selector="Button.caption:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="#E9E7DC" />
       <Setter Property="Foreground" Value="#1B1B16" />
+    </Style>
+    <Style Selector="Button.caption.minimize">
+      <Setter Property="Foreground" Value="#3E6DA6" />
+    </Style>
+    <Style Selector="Button.caption.maximize">
+      <Setter Property="Foreground" Value="#5E8C2C" />
+    </Style>
+    <Style Selector="Button.caption.close">
+      <Setter Property="Foreground" Value="#B04637" />
+    </Style>
+    <Style Selector="Button.caption.minimize:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#E4EDF7" />
+      <Setter Property="Foreground" Value="#2F5A8F" />
+    </Style>
+    <Style Selector="Button.caption.maximize:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#E9F2DC" />
+      <Setter Property="Foreground" Value="#4A7420" />
     </Style>
     <Style Selector="Button.caption.close:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="#F6D9D3" />
