@@ -1,0 +1,101 @@
+<p align="center">
+  <img src="images/PromptLama_Logo.png" alt="PromptLama" width="150" />
+</p>
+
+<h1 align="center">PromptLama</h1>
+
+<p align="center"><em>Minimalistyczny desktopowy czat z lokalnymi modelami AI przez Ollama.</em></p>
+
+PromptLama to lekki klient Ollama na Windows i Linux, zbudowany w Avalonia UI. Interfejs utrzymany jest w retro, pikselowej estetyce (ciepła kość słoniowa, grafit i limonkowy akcent), a cała rozmowa — historia, załączniki i ustawienia — zostaje na Twoim komputerze.
+
+<p align="center">
+  <img src="docs/screenshots/welcome.png" alt="Ekran startowy PromptLama" width="900" />
+</p>
+
+## Funkcje
+
+- **Rozmowy z lokalnymi modelami Ollama** — strumieniowanie odpowiedzi, zatrzymywanie generowania, automatyczne tytuły rozmów.
+- **Historia rozmów** na dysku, z wyszukiwaniem wzrokiem po tytule i podglądzie, zmianą nazwy oraz usuwaniem.
+- **Tryb prywatny** — rozmowa nie jest zapisywana i znika po zamknięciu aplikacji.
+- **Załączniki** — obrazy (modele z Vision), pliki tekstowe, PDF (z odczytem tekstu i OCR) oraz przeciąganie plików na okno.
+- **Web Search** i **Thinking** — włączane tylko wtedy, gdy wybrany model faktycznie zgłasza obsługę narzędzi lub rozumowania.
+- **Wskaźniki możliwości modelu** — Vision / Thinking / Tools. Czarna ikona oznacza możliwość potwierdzoną przez API Ollama, szara brak potwierdzenia. Ikony są wyłącznie informacją.
+- **Konfigurowalny serwer Ollama** — domyślnie `http://localhost:11434`, z możliwością ustawienia własnego schematu, hosta i portu. Ustawienia są zapisywane atomowo i wczytywane przed inicjalizacją połączenia, więc przetrwają restart aplikacji.
+- **Renderer Markdown** z blokami kodu, kolorowaniem składni, kopiowaniem i pobieraniem.
+
+<p align="center">
+  <img src="docs/screenshots/chat.png" alt="Rozmowa w PromptLama" width="900" />
+</p>
+
+## Wymagania
+
+- [.NET 10 SDK](https://dotnet.microsoft.com/download) do zbudowania ze źródeł (lub wydanie self-contained).
+- Działający [Ollama](https://ollama.com/) z co najmniej jednym pobranym modelem, np.:
+
+  ```bash
+  ollama pull qwen2.5:0.5b
+  ```
+
+- Windows 10/11 lub Linux x64. Na Windows funkcje OCR wymagają Visual C++ Redistributable x64; na Linuksie używany jest lokalnie zainstalowany Tesseract.
+
+## Uruchomienie
+
+```bash
+git clone https://github.com/baciany/PromptLama.git
+cd PromptLama
+dotnet run --project PromptLama
+```
+
+lub z wiersza poleceń:
+
+```bash
+dotnet build PromptLama.sln -c Release
+./PromptLama/bin/Release/net10.0/PromptLama
+```
+
+## Konfiguracja Ollama
+
+Domyślnie aplikacja łączy się z `http://localhost:11434`. Aby użyć innego serwera:
+
+1. Otwórz **Ustawienia**.
+2. Wyłącz **Użyj domyślnego serwera Ollama**.
+3. Wpisz schemat, host i port, np. `http://192.168.1.50:11435`.
+4. Kliknij **Testuj połączenie**, a następnie **Zapisz**.
+
+Ustawienia trafiają do `%LOCALAPPDATA%\PromptLama\settings.json` (Windows) lub `~/.local/share/PromptLama/settings.json` (Linux). Zapis jest atomowy — przerwanie procesu nie zostawia uszkodzonego pliku.
+
+<p align="center">
+  <img src="docs/screenshots/settings.png" alt="Ustawienia połączenia z Ollama" width="900" />
+</p>
+
+## Prywatność
+
+PromptLama nie wysyła danych nigdzie poza wybrany przez Ciebie serwer Ollama. Historia rozmów (`chats.json`) i ustawienia (`settings.json`) są zapisywane wyłącznie lokalnie, w katalogu danych aplikacji. Aplikacja nie importuje ani nie modyfikuje konfiguracji innych klientów.
+
+## Struktura projektu
+
+```
+PromptLama.sln
+PromptLama/            # projekt Avalonia UI
+  App.axaml            # motyw retro, style kontrolek
+  MainWindow.axaml     # układ okna, panel boczny, edytor wiadomości
+  AppSettings.cs       # model ustawień i atomowy zapis
+  OllamaClient.cs      # komunikacja z API Ollama
+  MarkdownMessageRenderer.cs
+images/                # logo i grafiki źródłowe
+icons/                 # zestaw ikon .ico
+licenses/              # teksty licencji bibliotek zewnętrznych
+docs/screenshots/      # zrzuty ekranu z działającej aplikacji
+```
+
+## Licencje i pochodzenie
+
+Projekt powstał jako niezależny fork aplikacji Promptly i korzysta z tych samych bibliotek open source (Avalonia UI, AvaloniaEdit, Markdig, PdfPig, TesseractOCR i inne). Pełna lista znajduje się w [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), a teksty licencji w katalogu [`licenses`](licenses).
+
+Oryginalny projekt nie zawierał pliku `LICENSE`, dlatego PromptLama również go nie dołącza — prawa do kodu pozostają u autorów oryginału. Jeśli planujesz redystrybucję, skontaktuj się z autorem w celu ustalenia warunków.
+
+Czcionka **Pixelify Sans** jest objęta licencją SIL Open Font License 1.1 (plik w `licenses/PixelifySans-OFL.txt`).
+
+---
+
+© BARTKU Dev Studio · [www.bartku.pl](https://www.bartku.pl)

@@ -1,0 +1,24 @@
+# Generated .NET/IDE files
+.vs/
+.idea/
+**/bin/
+**/obj/
+*.user
+*.suo
+*.log
+*.tmp
+desktop.ini
+Thumbs.db
+
+# Temporary local SDK and package caches
+.codex-dotnet-home*/
+.dotnet_cli/
+.nuget/
+.nuget-feed/
+
+# Local verification and publication output
+.*-check/
+artifacts/
+publish/
+releases/
+TestResults/
