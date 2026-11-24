@@ -9,7 +9,7 @@
 PromptLama to lekki klient Ollama na Windows i Linux, zbudowany w Avalonia UI. Interfejs utrzymany jest w retro, pikselowej estetyce (ciepła kość słoniowa, grafit i limonkowy akcent), a cała rozmowa — historia, załączniki i ustawienia — zostaje na Twoim komputerze.
 
 <p align="center">
-  <img src="docs/screenshots/welcome.png" alt="Ekran startowy PromptLama" width="900" />
+  <img src="docs/screenshots/retro-light-welcome.png" alt="Ekran startowy PromptLama" width="900" />
 </p>
 
 ## Funkcje
@@ -20,13 +20,30 @@ PromptLama to lekki klient Ollama na Windows i Linux, zbudowany w Avalonia UI. I
 - **Załączniki** — obrazy (modele z Vision), pliki tekstowe, PDF (z odczytem tekstu i OCR) oraz przeciąganie plików na okno.
 - **Web Search** i **Thinking** — włączane tylko wtedy, gdy wybrany model faktycznie zgłasza obsługę narzędzi lub rozumowania.
 - **Wskaźniki możliwości modelu** — Vision / Thinking / Tools. Czarna ikona oznacza możliwość potwierdzoną przez API Ollama, szara brak potwierdzenia. Ikony są wyłącznie informacją.
+- **Cztery motywy interfejsu** — RetroLama Light/Dark oraz ModernLama Light/Dark; dostępne są też warianty automatycznie dopasowujące jasność do motywu systemu.
 - **Twój nick w rozmowach** — w Ustawieniach ustawisz nazwę wyświetlaną w dymkach Twoich wiadomości zamiast „Ty”.
 - **Konfigurowalny serwer Ollama** — domyślnie `http://localhost:11434`, z możliwością ustawienia własnego schematu, hosta i portu. Ustawienia są zapisywane atomowo i wczytywane przed inicjalizacją połączenia, więc przetrwają restart aplikacji.
 - **Renderer Markdown** z blokami kodu, kolorowaniem składni, kopiowaniem i pobieraniem.
 
 <p align="center">
-  <img src="docs/screenshots/chat.png" alt="Rozmowa w PromptLama" width="900" />
+  <img src="docs/screenshots/retro-light-chat.png" alt="Rozmowa w PromptLama" width="900" />
 </p>
+
+## Motywy
+
+Aplikacja ma cztery motywy i dwa warianty automatyczne, które podążają za jasnością systemu.
+
+| RetroLama Light | RetroLama Dark |
+| --- | --- |
+| <img src="docs/screenshots/retro-light-chat.png" alt="RetroLama Light" width="440" /> | <img src="docs/screenshots/retro-dark-chat.png" alt="RetroLama Dark" width="440" /> |
+
+| ModernLama Light | ModernLama Dark |
+| --- | --- |
+| <img src="docs/screenshots/modern-light-chat.png" alt="ModernLama Light" width="440" /> | <img src="docs/screenshots/modern-dark-chat.png" alt="ModernLama Dark" width="440" /> |
+
+Motywy **System (RetroLama)** i **System (ModernLama)** same przełączają jasność, gdy zmieni się motyw systemu operacyjnego. Motyw wybiera się w **Ustawienia → Wygląd**, a wybór jest zapamiętywany.
+
+> Zrzuty ekranu w repozytorium zostały wyrenderowane przez `Avalonia.Headless`, z przykładową historią rozmów i lokalnym serwerem Ollama użytym jako atrapa.
 
 ## Wymagania
 
@@ -66,7 +83,7 @@ Domyślnie aplikacja łączy się z `http://localhost:11434`. Aby użyć innego 
 Ustawienia trafiają do `%LOCALAPPDATA%\PromptLama\settings.json` (Windows) lub `~/.local/share/PromptLama/settings.json` (Linux). Zapis jest atomowy — przerwanie procesu nie zostawia uszkodzonego pliku.
 
 <p align="center">
-  <img src="docs/screenshots/settings.png" alt="Ustawienia połączenia z Ollama i nick użytkownika" width="900" />
+  <img src="docs/screenshots/retro-light-settings.png" alt="Ustawienia połączenia z Ollama i nick użytkownika" width="900" />
 </p>
 
 ## Prywatność
@@ -86,7 +103,7 @@ PromptLama/            # projekt Avalonia UI
 images/                # logo i grafiki źródłowe
 icons/                 # zestaw ikon .ico
 licenses/              # teksty licencji bibliotek zewnętrznych
-docs/screenshots/      # zrzuty ekranu z działającej aplikacji
+docs/screenshots/      # zrzuty ekranu motywów (Avalonia.Headless)
 ```
 
 ## Licencje i pochodzenie

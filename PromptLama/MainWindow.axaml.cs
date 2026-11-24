@@ -74,10 +74,14 @@ public partial class MainWindow : Window
         // Ustawienia odczytujemy PRZED jakąkolwiek inicjalizacją połączenia,
         // aby zapisany host/port nie został nadpisany wartościami domyślnymi.
         _settings = SettingsStore.Load();
+        ThemeManager.Apply(_settings.Theme);
         ApplySettingsToControls();
         ApplySavedWindowSize();
+        ApplyThemeToWindow();
 
         SetDisplayedBuildVersion();
+        ThemePicker.SelectionChanged += ThemePicker_SelectionChanged;
+        ThemeManager.ThemeChanged += ThemeManager_ThemeChanged;
         DefaultModeToggle.IsCheckedChanged += DefaultModeToggle_Changed;
         PrivateModeToggle.IsCheckedChanged += PrivateMode_Changed;
         HostInput.TextChanged += EndpointInput_Changed;
@@ -174,11 +178,63 @@ public partial class MainWindow : Window
 
     private void ApplySettingsToControls()
     {
+        var selectedTheme = ThemeManager.Normalize(_settings.Theme);
+        ThemePicker.SelectedItem = ThemePicker.Items
+            .OfType<ComboBoxItem>()
+            .FirstOrDefault(item => string.Equals(item.Content?.ToString(), selectedTheme, StringComparison.Ordinal));
         DefaultModeToggle.IsChecked = _settings.UseDefaultServer;
         SchemePicker.SelectedIndex = string.Equals(_settings.NormalizedScheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) ? 1 : 0;
         HostInput.Text = _settings.NormalizedHost;
         PortInput.Text = _settings.NormalizedPort.ToString(CultureInfo.InvariantCulture);
         NicknameInput.Text = _settings.NormalizedNickname;
+    }
+
+    private void ThemePicker_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (ThemePicker.SelectedItem is not ComboBoxItem item) return;
+        var selectedTheme = ThemeManager.Normalize(item.Content?.ToString());
+        _settings.Theme = selectedTheme;
+        ThemeManager.Apply(selectedTheme);
+
+        try
+        {
+            SettingsStore.Save(_settings.Clone());
+            HideSettingsStatus();
+        }
+        catch (Exception exception)
+        {
+            ShowSettingsStatus($"Nie udało się zapisać motywu: {exception.Message}", true);
+        }
+    }
+
+    private void ThemeManager_ThemeChanged(object? sender, EventArgs e)
+    {
+        ApplyThemeToWindow();
+        if (ModelPicker.SelectedItem is string model && _capabilitiesByModel.TryGetValue(model, out var capabilities))
+            RenderCapabilityIndicators(capabilities);
+        if (_conversation.Count > 0)
+            RenderChatMessages(_activeChat);
+    }
+
+    private void ApplyThemeToWindow()
+    {
+        Classes.Set("modern", ThemeManager.IsModern);
+        Classes.Set("retro", !ThemeManager.IsModern);
+        SetThemeIcon(CopyConversationIcon, "IconCopy");
+        SetThemeIcon(TranscriptIcon, "IconTranscript");
+    }
+
+    private void SetThemeIcon(Avalonia.Controls.Shapes.Path icon, string geometryKey)
+    {
+        var modernGeometry = ThemeManager.IsModern ? TryGetGeometry(geometryKey + "Modern") : null;
+        var useModernGeometry = modernGeometry is not null;
+        icon.Data = modernGeometry ?? TryGetGeometry(geometryKey);
+        var brush = ThemeManager.BrushFor("#5E8C2C");
+        icon.Fill = useModernGeometry ? Brushes.Transparent : brush;
+        icon.Stroke = useModernGeometry ? brush : null;
+        icon.StrokeThickness = useModernGeometry ? 1.6 : 0;
+        icon.StrokeLineCap = PenLineCap.Round;
+        icon.StrokeJoin = PenLineJoin.Round;
     }
 
     private void ApplySavedWindowSize()
@@ -204,6 +260,7 @@ public partial class MainWindow : Window
         }
 
         settings.Nickname = (NicknameInput.Text ?? string.Empty).Trim();
+        settings.Theme = ThemeManager.Normalize((ThemePicker.SelectedItem as ComboBoxItem)?.Content?.ToString());
         return settings;
     }
 
@@ -255,7 +312,7 @@ public partial class MainWindow : Window
     private void ShowSettingsStatus(string message, bool isError)
     {
         SettingsStatusText.Text = message;
-        SettingsStatusText.Foreground = Brush.Parse(isError ? "#A8402F" : "#5E8C2C");
+        SettingsStatusText.Foreground = ThemeManager.BrushFor(isError ? "#A8402F" : "#5E8C2C");
         SettingsStatusText.IsVisible = true;
     }
 
@@ -561,7 +618,7 @@ public partial class MainWindow : Window
             _ => ("#A8402F", "Błąd połączenia")
         };
 
-        ConnectionIcon.Stroke = new SolidColorBrush(Color.Parse(color));
+        ConnectionIcon.Stroke = ThemeManager.BrushFor(color);
         ConnectionButton.Classes.Set("offline", state is ConnectionState.Offline or ConnectionState.Error);
 
         var tip = $"{label} · {DescribeEndpoint()}";
@@ -777,8 +834,8 @@ public partial class MainWindow : Window
         if (!supportsThinking && ThinkingToggle.IsChecked == true) ThinkingToggle.IsChecked = false;
         if (!supportsTools && WebSearchToggle.IsChecked == true) WebSearchToggle.IsChecked = false;
 
-        ThinkingLabel.Foreground = Brush.Parse(supportsThinking ? "#1B1B16" : "#B3B1A2");
-        WebSearchLabel.Foreground = Brush.Parse(supportsTools ? "#1B1B16" : "#B3B1A2");
+        ThinkingLabel.Foreground = ThemeManager.BrushFor(supportsThinking ? "#1B1B16" : "#B3B1A2");
+        WebSearchLabel.Foreground = ThemeManager.BrushFor(supportsTools ? "#1B1B16" : "#B3B1A2");
 
         ToolTip.SetTip(ThinkingToggle, supportsThinking
             ? "Osobny tryb rozumowania. Model zgłasza obsługę Thinking."
@@ -790,17 +847,24 @@ public partial class MainWindow : Window
 
     private Control CreateCapabilityBadge((string Key, string GeometryKey, string Title, string Description) capability, bool supported)
     {
+        var modernGeometryKey = capability.GeometryKey + "Modern";
+        var useModernGeometry = ThemeManager.IsModern && TryGetGeometry(modernGeometryKey) is not null;
+        var iconBrush = ThemeManager.BrushFor(supported ? "#1B1B16" : "#C4C2B4");
         var icon = new Avalonia.Controls.Shapes.Path
         {
-            Width = 18,
-            Height = 18,
-            Stretch = Stretch.Uniform,
-            Fill = new SolidColorBrush(Color.Parse(supported ? "#1B1B16" : "#C4C2B4")),
+            Width = 16,
+            Height = 16,
+            Stretch = Stretch.Fill,
+            Fill = useModernGeometry ? Brushes.Transparent : iconBrush,
+            Stroke = useModernGeometry ? iconBrush : null,
+            StrokeThickness = useModernGeometry ? 1.7 : 0,
+            StrokeLineCap = PenLineCap.Round,
+            StrokeJoin = PenLineJoin.Round,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center
         };
 
-        if (TryGetGeometry(capability.GeometryKey) is { } geometry) icon.Data = geometry;
+        if (TryGetGeometry(useModernGeometry ? modernGeometryKey : capability.GeometryKey) is { } geometry) icon.Data = geometry;
 
         var tip = new StackPanel { MaxWidth = 250, Spacing = 3 };
         tip.Children.Add(new TextBlock
@@ -808,17 +872,26 @@ public partial class MainWindow : Window
             Text = capability.Title,
             FontSize = 12,
             FontWeight = FontWeight.Bold,
-            Foreground = new SolidColorBrush(Color.Parse("#1B1B16"))
+            Foreground = ThemeManager.BrushFor("#1B1B16")
         });
         tip.Children.Add(new TextBlock
         {
             Text = supported ? capability.Description : "Model nie zgłasza tej możliwości.",
             FontSize = 13,
             TextWrapping = TextWrapping.Wrap,
-            Foreground = new SolidColorBrush(Color.Parse("#5A5A4E"))
+            Foreground = ThemeManager.BrushFor("#5A5A4E")
         });
-        ToolTip.SetTip(icon, tip);
-        return icon;
+        var badge = new Border
+        {
+            Width = 22,
+            Height = 42,
+            Background = Brushes.Transparent,
+            Child = icon,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        ToolTip.SetTip(badge, tip);
+        return badge;
     }
 
     private Geometry? TryGetGeometry(string key)
@@ -1299,7 +1372,7 @@ public partial class MainWindow : Window
         }
 
         var menu = new ContextMenu();
-        var rename = new MenuItem { Header = "Zmień nazwę" };
+        var rename = new MenuItem { Header = "✎  Zmień nazwę" };
         rename.Click += (_, _) => RenameChat(chat);
         var delete = new MenuItem { Header = "Usuń rozmowę" };
         delete.Click += async (_, _) => await DeleteChatAsync(chat);
@@ -1383,7 +1456,7 @@ public partial class MainWindow : Window
         {
             _status = new TextBlock
             {
-                FontSize = 12, Foreground = new SolidColorBrush(Color.Parse("#8E8E82")),
+                FontSize = 12, Foreground = ThemeManager.BrushFor("#8E8E82"),
                 TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8)
             };
             _thinking = CreateSelectableText(string.Empty, privateMode);
@@ -1427,18 +1500,24 @@ public partial class MainWindow : Window
         header.Children.Add(new TextBlock
         {
             Text = author, FontSize = 11, FontWeight = FontWeight.Bold, LetterSpacing = 1, VerticalAlignment = VerticalAlignment.Center,
-            Foreground = Brush.Parse(isUser ? "#6F6F63" : "#5E8C2C")
+            Foreground = ThemeManager.BrushFor(isUser ? "#6F6F63" : "#5E8C2C")
         });
+        var modernCopyGeometry = ThemeManager.IsModern ? TryGetGeometry("IconCopyModern") : null;
         var copyIcon = new Avalonia.Controls.Shapes.Path
         {
-            Width = 13,
-            Height = 13,
+            Width = 16,
+            Height = 16,
             Stretch = Stretch.Uniform,
-            Fill = Brush.Parse("#5E8C2C"),
+            Fill = modernCopyGeometry is null ? ThemeManager.BrushFor("#5E8C2C") : Brushes.Transparent,
+            Stroke = modernCopyGeometry is null ? null : ThemeManager.BrushFor("#5E8C2C"),
+            StrokeThickness = modernCopyGeometry is null ? 0 : 1.5,
+            StrokeLineCap = PenLineCap.Round,
+            StrokeJoin = PenLineJoin.Round,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center
         };
-        if (TryGetGeometry("IconCopy") is { } copyGeometry) copyIcon.Data = copyGeometry;
+        var copyGeometry = modernCopyGeometry ?? TryGetGeometry("IconCopy");
+        if (copyGeometry is not null) copyIcon.Data = copyGeometry;
 
         var copy = new Button { Content = copyIcon, Tag = message, Width = 26, Height = 24, Padding = new Thickness(0) };
         copy.Classes.Add("iconBtn");
@@ -1452,8 +1531,8 @@ public partial class MainWindow : Window
 
         return new Border
         {
-            Background = isUser ? Brush.Parse("#EFF5E4") : Brush.Parse("#F2F1EA"),
-            BorderBrush = isUser ? Brush.Parse("#CBE59B") : Brush.Parse("#DEDCCF"),
+            Background = ThemeManager.BrushFor(isUser ? "#EFF5E4" : "#F2F1EA"),
+            BorderBrush = ThemeManager.BrushFor(isUser ? "#CBE59B" : "#DEDCCF"),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
             Padding = new Thickness(16, 12, 16, 12),
@@ -1470,17 +1549,17 @@ public partial class MainWindow : Window
 
     private static SelectableTextBlock CreateSelectableText(string text, bool privateMode = false) => new()
     {
-        Text = text, TextWrapping = TextWrapping.Wrap, Foreground = Brush.Parse("#2A2A24"),
-        FontFamily = new FontFamily("Cascadia Mono,Consolas,DejaVu Sans Mono,monospace"),
+        Text = text, TextWrapping = TextWrapping.Wrap, Foreground = ThemeManager.BrushFor("#2A2A24"),
+        FontFamily = new FontFamily(ThemeManager.IsModern ? "Segoe UI" : "Cascadia Mono,Consolas,DejaVu Sans Mono,monospace"),
         FontSize = 14, LineHeight = 22, HorizontalAlignment = HorizontalAlignment.Stretch
     };
 
     private Border CreateCodeBlock(string language, string code)
     {
         var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
-        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), Background = Brush.Parse("#32322A"), Margin = new Thickness(0), MinHeight = 36 };
-        header.Children.Add(new TextBlock { Text = string.IsNullOrWhiteSpace(language) ? "kod" : language, Foreground = Brush.Parse("#D8D6C8"), FontSize = 11, Margin = new Thickness(12, 0), VerticalAlignment = VerticalAlignment.Center });
-        var copy = new Button { Content = "⧉ Kopiuj", Tag = code };
+        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), Background = ThemeManager.BrushFor("#32322A"), Margin = new Thickness(0), MinHeight = 36 };
+        header.Children.Add(new TextBlock { Text = string.IsNullOrWhiteSpace(language) ? "kod" : language, Foreground = ThemeManager.BrushFor("#D8D6C8"), FontSize = 11, Margin = new Thickness(12, 0), VerticalAlignment = VerticalAlignment.Center });
+        var copy = new Button { Content = "Kopiuj", Tag = code };
         copy.Classes.Add("codeAction");
         copy.Click += CopyText_Click;
         Grid.SetColumn(copy, 1);
@@ -1495,7 +1574,7 @@ public partial class MainWindow : Window
         {
             Text = code, IsReadOnly = true, ShowLineNumbers = true, WordWrap = false,
             FontFamily = new FontFamily("Cascadia Code,Consolas,DejaVu Sans Mono,monospace"), FontSize = 12,
-            Foreground = Brush.Parse("#E7E5D8"), Background = Brush.Parse("#26261F"), Padding = new Thickness(6, 9),
+            Foreground = ThemeManager.BrushFor("#E7E5D8"), Background = ThemeManager.BrushFor("#26261F"), Padding = new Thickness(6, 9),
             Height = Math.Clamp((code.Count(character => character == '\n') + 1) * 19 + 24, 60, 420),
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Visible
         };

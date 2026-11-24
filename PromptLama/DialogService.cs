@@ -18,8 +18,8 @@ internal static class DialogService
     {
         var dialog = CreateWindow(title, out var body);
         var content = new StackPanel { Spacing = 20, Margin = new Thickness(24) };
-        content.Children.Add(new TextBlock { Text = title, FontSize = 20, FontWeight = FontWeight.Bold, Foreground = Brush.Parse("#1B1B16"), TextWrapping = TextWrapping.Wrap });
-        content.Children.Add(new SelectableTextBlock { Text = message, TextWrapping = TextWrapping.Wrap, Foreground = Brush.Parse("#5A5A4E"), MaxHeight = 320 });
+        content.Children.Add(new TextBlock { Text = title, FontSize = 20, FontWeight = FontWeight.Bold, Foreground = ThemeManager.BrushFor("#1B1B16"), TextWrapping = TextWrapping.Wrap });
+        content.Children.Add(new SelectableTextBlock { Text = message, TextWrapping = TextWrapping.Wrap, Foreground = ThemeManager.BrushFor("#5A5A4E"), MaxHeight = 320 });
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 10 };
         if (confirm)
         {
@@ -71,12 +71,14 @@ internal static class DialogService
             MaxHeight = 620,
             CanResize = false,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Background = Brush.Parse("#FAFAF5"),
+            Background = ThemeManager.BrushFor("#FAFAF5"),
             ShowInTaskbar = false,
             WindowDecorations = WindowDecorations.BorderOnly,
             ExtendClientAreaToDecorationsHint = true,
-            ExtendClientAreaTitleBarHeightHint = 38
+            ExtendClientAreaTitleBarHeightHint = 32
         };
+        dialog.Classes.Set("modern", ThemeManager.IsModern);
+        dialog.Classes.Set("retro", !ThemeManager.IsModern);
 
         var host = new Panel();
         body = host;
@@ -100,8 +102,8 @@ internal static class DialogService
             Spacing = 0,
             IsHitTestVisible = false
         };
-        brand.Children.Add(new TextBlock { Text = "Prompt", FontSize = 15, FontWeight = FontWeight.Bold, Foreground = Brush.Parse("#1B1B16"), VerticalAlignment = VerticalAlignment.Center });
-        brand.Children.Add(new TextBlock { Text = "Lama", FontSize = 15, FontWeight = FontWeight.Bold, Foreground = Brush.Parse("#7CB342"), VerticalAlignment = VerticalAlignment.Center });
+        brand.Children.Add(new TextBlock { Text = "Prompt", FontSize = 15, FontWeight = FontWeight.Bold, Foreground = ThemeManager.BrushFor("#1B1B16"), VerticalAlignment = VerticalAlignment.Center });
+        brand.Children.Add(new TextBlock { Text = "Lama", FontSize = 15, FontWeight = FontWeight.Bold, Foreground = ThemeManager.BrushFor("#7CB342"), VerticalAlignment = VerticalAlignment.Center });
         titleBar.Children.Add(brand);
 
         var close = new Button { Content = "✕", Width = 34, Height = 26, Padding = new Thickness(0), FontSize = 13, Margin = new Thickness(0, 0, 8, 0) };

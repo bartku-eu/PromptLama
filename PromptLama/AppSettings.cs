@@ -21,6 +21,9 @@ internal sealed class AppSettings
     /// <summary>Nazwa wyświetlana w dymkach wiadomości użytkownika. Pusta oznacza „Ty”.</summary>
     public string Nickname { get; set; } = string.Empty;
 
+    /// <summary>Wybrany motyw aplikacji lub wariant śledzący wygląd systemu.</summary>
+    public string Theme { get; set; } = ThemeManager.RetroLight;
+
     public double? WindowWidth { get; set; }
     public double? WindowHeight { get; set; }
 
@@ -46,6 +49,7 @@ internal sealed class AppSettings
         Host = Host,
         Port = Port,
         Nickname = Nickname,
+        Theme = Theme,
         WindowWidth = WindowWidth,
         WindowHeight = WindowHeight
     };

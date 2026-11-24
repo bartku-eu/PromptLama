@@ -24,11 +24,11 @@ internal sealed class MarkdownMessageRenderer
     private MarkdownMessageRenderer(bool privateMode, Func<string, string, Border> createCodeBlock)
     {
         _createCodeBlock = createCodeBlock;
-        _text = Brush.Parse("#2A2A24");
-        _heading = Brush.Parse("#1B1B16");
-        _line = Brush.Parse("#E4E2D8");
-        _accent = Brush.Parse("#5E8C2C");
-        _surface = Brush.Parse("#F3F2EA");
+        _text = ThemeManager.BrushFor("#2A2A24");
+        _heading = ThemeManager.BrushFor("#1B1B16");
+        _line = ThemeManager.BrushFor("#E4E2D8");
+        _accent = ThemeManager.BrushFor("#5E8C2C");
+        _surface = ThemeManager.BrushFor("#F3F2EA");
     }
 
     public static Control Create(string markdown, bool privateMode, Func<string, string, Border> createCodeBlock)
@@ -124,7 +124,7 @@ internal sealed class MarkdownMessageRenderer
     private SelectableTextBlock NewText() => new()
     {
         TextWrapping = TextWrapping.Wrap, Foreground = _text, FontSize = 14, LineHeight = 22,
-        FontFamily = new FontFamily("Cascadia Mono,Consolas,DejaVu Sans Mono,monospace"),
+        FontFamily = new FontFamily(ThemeManager.IsModern ? "Segoe UI" : "Cascadia Mono,Consolas,DejaVu Sans Mono,monospace"),
         HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 0, 0, 8), Inlines = new InlineCollection()
     };
 
