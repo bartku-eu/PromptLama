@@ -101,6 +101,7 @@ PromptLama/            # projekt Avalonia UI
   OllamaClient.cs      # komunikacja z API Ollama
   MarkdownMessageRenderer.cs
 images/                # logo i grafiki źródłowe
+icon.png               # ikona aplikacji/projektu 256×256 (panel OpenCode)
 icons/                 # zestaw ikon .ico
 licenses/              # teksty licencji bibliotek zewnętrznych
 docs/screenshots/      # zrzuty ekranu motywów (Avalonia.Headless)
