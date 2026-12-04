@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Styling;
@@ -70,6 +71,11 @@ internal static class ThemeManager
         ["#FAFAF5"] = "#141C17", ["#FFFFFF"] = "#253128"
     };
 
+    private static readonly Lazy<WindowIcon> ModernWindowIcon = new(
+        () => new WindowIcon(AssetLoader.Open(new Uri("avares://PromptLama/PromptLama.ico"))));
+    private static readonly Lazy<WindowIcon> RetroWindowIcon = new(
+        () => new WindowIcon(AssetLoader.Open(new Uri("avares://PromptLama/PromptLama_Retro.ico"))));
+
     private static string _selection = RetroLight;
     private static bool _systemMonitorAttached;
 
@@ -77,6 +83,9 @@ internal static class ThemeManager
 
     public static bool IsModern => _selection.Contains("ModernLama", StringComparison.OrdinalIgnoreCase);
     public static string Selection => _selection;
+
+    /// <summary>Ikona okna dopasowana do rodziny motywu. Ikona pliku EXE pozostaje Modern.</summary>
+    public static WindowIcon WindowIcon => IsModern ? ModernWindowIcon.Value : RetroWindowIcon.Value;
 
     public static void Apply(string? selection)
     {

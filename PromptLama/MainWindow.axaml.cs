@@ -11,6 +11,8 @@ using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -39,6 +41,11 @@ public partial class MainWindow : Window
 
     private const long MaxAttachmentSizeBytes = 20 * 1024 * 1024;
     private const int MaxAttachmentCount = 8;
+
+    private static readonly Lazy<Bitmap> ModernLogo = new(
+        () => new Bitmap(AssetLoader.Open(new Uri("avares://PromptLama/PromptLama.png"))));
+    private static readonly Lazy<Bitmap> RetroLogo = new(
+        () => new Bitmap(AssetLoader.Open(new Uri("avares://PromptLama/PromptLama_Retro.png"))));
 
     private static readonly HttpClient SharedHttpClient = new()
     {
@@ -222,6 +229,13 @@ public partial class MainWindow : Window
         Classes.Set("retro", !ThemeManager.IsModern);
         SetThemeIcon(CopyConversationIcon, "IconCopy");
         SetThemeIcon(TranscriptIcon, "IconTranscript");
+
+        // Ikona okna i grafiki wewnątrz aplikacji podążają za rodziną motywu.
+        Icon = ThemeManager.WindowIcon;
+        var logo = ThemeManager.IsModern ? ModernLogo.Value : RetroLogo.Value;
+        WelcomeLogo.Source = logo;
+        BrandIcon.Source = logo;
+        ModelPickerIcon.Source = logo;
     }
 
     private void SetThemeIcon(Avalonia.Controls.Shapes.Path icon, string geometryKey)

@@ -51,7 +51,7 @@
 
         <Border Height="38" Background="Transparent" chrome:WindowDecorationProperties.ElementRole="TitleBar">
           <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" IsHitTestVisible="False">
-            <Image Classes="retroArt" Source="/PromptLama_Head.png" Width="32" Height="35" Stretch="Uniform" VerticalAlignment="Center" />
+            <Image Name="BrandIcon" Source="/PromptLama.png" Width="32" Height="32" Stretch="Uniform" VerticalAlignment="Center" />
             <StackPanel VerticalAlignment="Center" Spacing="0">
               <StackPanel Orientation="Horizontal">
                 <TextBlock Text="Prompt" FontFamily="{DynamicResource PixelFont}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource C_1B1B16}" VerticalAlignment="Center" />
@@ -146,7 +146,7 @@
               <Grid VerticalAlignment="Center">
                 <ComboBox Name="ModelPicker" Classes="model" Width="216" Height="42" VerticalAlignment="Center"
                           MaxDropDownHeight="340" SelectionChanged="ModelPicker_SelectionChanged" />
-                        <Image Classes="retroArt" Source="/PromptLama_Head.png" Width="18" Height="20" Stretch="Uniform" VerticalAlignment="Center"
+                        <Image Name="ModelPickerIcon" Source="/PromptLama.png" Width="18" Height="18" Stretch="Uniform" VerticalAlignment="Center"
                        HorizontalAlignment="Left" Margin="14,0,0,0" IsHitTestVisible="False" />
               </Grid>
               <StackPanel Name="CapabilityPanel" Orientation="Horizontal" Width="74" Height="42" Spacing="4"
@@ -165,7 +165,7 @@
           <Grid Margin="34,0,34,26">
             <StackPanel Name="WelcomePanel" VerticalAlignment="Center" HorizontalAlignment="Stretch">
 
-              <Image Classes="retroArt" Source="/PromptLama.png" Width="168" Height="168" Stretch="Uniform" HorizontalAlignment="Center" />
+              <Image Name="WelcomeLogo" Source="/PromptLama.png" Width="168" Height="168" Stretch="Uniform" HorizontalAlignment="Center" />
 
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,-4,0,0">
                   <TextBlock Text="Prompt" FontFamily="{DynamicResource PixelFont}" FontSize="52" FontWeight="Bold" Foreground="{DynamicResource C_1B1B16}" />

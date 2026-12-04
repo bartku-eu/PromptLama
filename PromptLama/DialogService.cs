@@ -66,6 +66,7 @@ internal static class DialogService
         var dialog = new Window
         {
             Title = title,
+            Icon = ThemeManager.WindowIcon,
             Width = 480,
             SizeToContent = SizeToContent.Height,
             MaxHeight = 620,

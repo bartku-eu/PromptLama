@@ -43,6 +43,8 @@ Aplikacja ma cztery motywy i dwa warianty automatyczne, które podążają za ja
 
 Motywy **System (RetroLama)** i **System (ModernLama)** same przełączają jasność, gdy zmieni się motyw systemu operacyjnego. Motyw wybiera się w **Ustawienia → Wygląd**, a wybór jest zapamiętywany.
 
+Ikona pliku EXE jest stała (Modern), natomiast ikona okna, logo na ekranie startowym i ikona w panelu bocznym dopasowują się do rodziny motywu: RetroLama używa wariantu Retro, ModernLama — Modern.
+
 > Zrzuty ekranu w repozytorium zostały wyrenderowane przez `Avalonia.Headless`, z przykładową historią rozmów i lokalnym serwerem Ollama użytym jako atrapa.
 
 ## Wymagania

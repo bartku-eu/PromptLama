@@ -25,8 +25,9 @@
     <PackageReference Include="Docnet.Core" Version="2.6.0" />
     <PackageReference Include="TesseractOCR" Version="5.5.2" />
     <AvaloniaResource Include="PromptLama.ico" />
+    <AvaloniaResource Include="PromptLama_Retro.ico" />
     <AvaloniaResource Include="PromptLama.png" />
-    <AvaloniaResource Include="PromptLama_Head.png" />
+    <AvaloniaResource Include="PromptLama_Retro.png" />
     <AvaloniaResource Include="Assets\*.ttf" />
     <Content Include="tessdata\pol.traineddata" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="tessdata\LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
