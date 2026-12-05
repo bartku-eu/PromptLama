@@ -1,0 +1,312 @@
+# Project.md — Application Specification
+
+> Complete this document for each new application. It is the project-specific product specification and the primary source of truth for what the agent is building. Be concrete: describe behaviour and expected outcomes, not only feature names.
+>
+> Universal working rules are in `AGENTS.md`; release rules in `Release.md`; file layout in `Structure.md`; GitHub rules in `Github.md`; visual standards in `Design.md`.
+
+## 1. Application identity
+
+- **Application name:** PromptLama
+- **Working name / codename:** PromptLama
+- **Short description:** Minimalistyczny desktopowy czat z lokalnymi modelami AI przez Ollama (Avalonia, .NET 10).
+- **One-sentence purpose:** Umożliwia rozmowę z lokalnymi modelami Ollama w lekkim, prywatnym kliencie desktopowym.
+- **Problem being solved:** Brak prostego, prywatnego, lokalnego klienta Ollama z historią rozmów, załącznikami i motywami.
+- **Target users:** Użytkownicy Ollama na Windows/Linux, ceniący prywatność i prostotę.
+- **Owner's intended use:** Osobisty klient Ollama z historią, załącznikami (obrazy/PDF/tekst) i motywami Retro/Modern.
+- **Starting version:** 1.0.0 (obecnie 1.0.0-beta; patrz odchylenie w §15)
+- **Branding/logo supplied:** Tak — logo PromptLama, ikony Modern/Retro w `Icons/`.
+- **Reference applications/products:** Promptly (fork źródłowy).
+
+## 2. Scope and goals
+
+### 2.1 Main goals
+
+Describe what the application must achieve.
+
+### 2.2 Must-have features
+
+1.
+2.
+3.
+
+### 2.3 Should-have features
+
+1.
+2.
+
+### 2.4 Later / out of scope
+
+List features explicitly excluded from the current project or deferred to a later version.
+
+### 2.5 Success definition
+
+What should a user be able to accomplish when the application is considered complete?
+
+## 3. Users and workflows
+
+Describe the expected user types, permissions and typical usage.
+
+### Workflow 1
+
+- **Name:**
+- **Starting point:**
+- **User actions:**
+- **Application response:**
+- **Success result:**
+- **Error/empty/exception cases:**
+
+### Workflow 2
+
+- **Name:**
+- **Starting point:**
+- **User actions:**
+- **Application response:**
+- **Success result:**
+- **Error/empty/exception cases:**
+
+### Additional workflows
+
+Add as many as required. Include real-world sequences, not only isolated button actions.
+
+## 4. Functional specification and application logic
+
+Describe each module or feature separately.
+
+### Module / feature: `<Name>`
+
+- **Purpose:**
+- **Inputs:**
+- **Outputs:**
+- **Rules and business logic:**
+- **User interactions:**
+- **State changes:**
+- **Persistence requirements:**
+- **Validation:**
+- **Failure handling:**
+- **Dependencies on other modules:**
+- **Acceptance criteria:**
+
+Repeat this section for each important module.
+
+### 4.1 Global application behaviour
+
+- Startup behaviour:
+- First-run behaviour:
+- Main window behaviour:
+- Minimize/close/tray behaviour:
+- Shutdown behaviour:
+- Background tasks:
+- Offline behaviour:
+- Notifications:
+- Recovery after failure:
+
+## 5. UI and visual specification
+
+The shared baseline is defined in `Design.md`. Record only product-specific layout, behaviour and justified deviations here.
+
+### 5.1 Overall UI direction
+
+- **Visual identity/accent colour:** Limonkowy `#7CB342` na kości słoniowej/graficie (Retro) lub stonowane warianty (Modern).
+- **Density:** compact / standard
+- **Initial window size:** 1440×920 DIP.
+- **Minimum window size:** 1080×700 DIP.
+- **Special DPI/scaling requirements:**
+- **Reference screenshots/mock-ups:** `docs/screenshots/retro-*`, `modern-*`.
+
+### 5.2 Navigation model
+
+Describe the navigation structure and why it suits the application.
+
+- Main navigation: Sidebar (historia rozmów) + nagłówek z wyborem modelu.
+- Tabs:
+- Sidebar (if used, full icon + label mode is mandatory):
+- Settings access: Przycisk „Ustawienia” w sidebarze.
+- Secondary navigation:
+
+### 5.3 Views and screens
+
+#### View: `<Name>`
+
+- **Purpose:**
+- **How the user opens it:**
+- **Layout and regions:**
+- **Visible controls:**
+- **Control behaviour:**
+- **Loading state:**
+- **Empty state:**
+- **Error state:**
+- **Responsive/compact behaviour:**
+- **Acceptance criteria:**
+
+Repeat for every important view.
+
+### 5.4 Dialogs, menus and overlays
+
+Describe each dialog/menu, its trigger, contents, actions, dismissal rules and validation.
+
+### 5.5 UI interactions
+
+Specify keyboard shortcuts, drag-and-drop, context menus, selection, double-click, hover behaviour, confirmation prompts and other interaction details.
+
+### 5.6 Project-specific design exceptions
+
+List deviations from `Design.md` and explain why they are necessary. If none, write `None`.
+
+## 6. Data, storage and integrations
+
+- **Data stored locally:** Historia rozmów (`chats.json`), ustawienia (`settings.json`).
+- **Storage technology:** JSON (System.Text.Json), atomowy zapis.
+- **Data location:** `%LOCALAPPDATA%\PromptLama` (Windows) / `~/.local/share/PromptLama` (Linux).
+- **Configuration/settings location:** Jak wyżej (`settings.json`).
+- **User data location:** Jak wyżej (`chats.json`).
+- **Import formats:**
+- **Export formats:**
+- **Network/API integrations:** Ollama API (`/api/tags`, `/api/show`, `/api/chat`).
+- **External services:** Ollama (lokalny/zdalny).
+- **Authentication:**
+- **Secrets/credentials handling:**
+- **Offline and reconnect behaviour:**
+- **Backup/restore requirements:**
+- **Data migration/versioning:**
+
+Describe important data entities and relationships where applicable. Do not put real secrets in this document.
+
+## 7. Settings and localization
+
+- **Required settings:** Serwer Ollama (domyślny/własny), nick, motyw.
+- **Default settings:** localhost:11434, motyw RetroLama Light, nick „Ty”.
+- **Settings persistence:** `settings.json` (atomowy zapis).
+- **Language behaviour:** Obecnie tylko PL (odchylenie; do uzupełnienia).
+- **Additional languages:**
+- **Translation terminology or wording:**
+- **Theme behaviour:** Light, Dark and System (RetroLama/ModernLama + warianty systemowe).
+- **Project-specific theme requirements:** RetroLama/ModernLama × Light/Dark + System.
+
+List any common setting that should be omitted and explain why.
+
+## 8. About and creator information
+
+- **Application version/build display:** `PromptLama <Version> · kompilacja <stamp>` z `AssemblyInformationalVersion`.
+- **Creator website:** www.bartku.pl (placeholder).
+- **Facebook:** real URL or placeholder
+- **Instagram:** real URL or placeholder
+- **Donations/support:** real URL or placeholder
+- **Credits/third-party acknowledgements:** Avalonia, AvaloniaEdit, Markdig, PdfPig, Docnet, TesseractOCR, SkiaSharp, HarfBuzzSharp (zob. THIRD_PARTY_NOTICES.md).
+
+Do not invent URLs. Until supplied, creator/social/support destinations must remain inactive placeholders.
+
+## 9. Technology and architecture
+
+- **Required language/framework:** C# / .NET 10
+- **UI framework:** Avalonia 12.1.4
+- **Target .NET version:** .NET 10
+- **Architecture/modules:** MainWindow (UI + logika), OllamaClient, MarkdownMessageRenderer, ThemeManager, AppSettings/SettingsStore, DialogService, PdfAttachmentService, CodeColorizer.
+- **Key services/interfaces:** OllamaClient (HTTP), SettingsStore (JSON), ChatSession/ChatMessage.
+- **Data access approach:**
+- **Background processing:**
+- **Logging/diagnostics:** `LogToTrace()`; brak formalnego loggera.
+- **Required libraries/SDKs:** .NET 10 SDK, Avalonia 12.1.4, AvaloniaEdit 12.0.0, Markdig 1.4.0, PdfPig 0.1.12, Docnet.Core 2.6.0, TesseractOCR 5.5.2.
+- **Prohibited dependencies/approaches:**
+- **Performance/resource limits:**
+- **Security/privacy constraints:** Dane tylko lokalnie i do wybranego serwera Ollama; brak telemetrii.
+- **Known technical risks:** Brak testów automatycznych; OCR zależy od systemowych bibliotek; headless nie weryfikuje OS chrome.
+
+Explain any material departure from the defaults in `AGENTS.md`.
+
+## 10. Platforms and deployment
+
+- **Development environment:** Windows 11 by default (weryfikacja headless na Linux).
+- **Development-stage package:** Windows x64, Release, framework-dependent (zgodnie z Release.md).
+- **RTM targets:** Windows and Linux (Debian/Fedora) by default (do potwierdzenia).
+- **RTM deployment variants:** framework-dependent and self-contained for Windows x64 and Linux x64, subject to technical support and verification.
+- **Other architectures/platforms:**
+- **Native/system prerequisites:** Visual C++ Redistributable x64 (Windows, OCR), Tesseract (Linux). Visual C++ Redistributable x64 (Windows, OCR), Tesseract (Linux).
+- **Installer or portable expectations:** Portable (framework-dependent) + (docelowo) self-contained ZIP na RTM.
+- **Auto-update expectations:** Brak.
+
+## 11. Supplied assets and references
+
+| File/asset | What it contains | Intended use | Target location | Notes |
+|---|---|---|---|---|
+| `PromptLama.ico` | ikona aplikacji (Modern) | ikona EXE/okna | `src/PromptLama/PromptLama.ico` | wielorozmiarowa |
+| `PromptLama_Retro.ico` | ikona Retro | ikona okna (motyw Retro) | `src/PromptLama/PromptLama_Retro.ico` | wielorozmiarowa |
+| `PromptLama.png` | logo Modern | ekran startowy/sidebar | `src/PromptLama/PromptLama.png` | 1024×1024 |
+| `PromptLama_Retro.png` | logo Retro | ekran startowy/sidebar | `src/PromptLama/PromptLama_Retro.png` | 1024×1024 |
+| `Assets/PixelifySans.ttf`, `SpaceMono-*.ttf` | czcionki | UI | `src/PromptLama/Assets/` | OFL |
+| `tessdata/pol.traineddata` | dane OCR | OCR PL | `src/PromptLama/tessdata/` | Tesseract |
+| `docs/screenshots/*.png` | zrzuty motywów | dokumentacja | `docs/screenshots/` | Avalonia.Headless |
+| `icons/PromptLama_Logo-*.ico` | ikony projektu | ikony .ico | `assets/icons/` | po migracji |
+| `images/PromptLama_Logo.png` | logo | README | `assets/images/` | po migracji |
+
+List all supplied screenshots, logos, icons, fonts, documents, sample data and existing code. The agent must inspect them before implementation and must not replace them without a reason.
+
+## 12. Development stages
+
+The agent should propose stages based on this specification and the lifecycle in `Release.md`.
+
+| Stage | Phase | Goal | Deliverables | Acceptance criteria |
+|---|---|---|---|---|
+| 1 | Pre-Alpha | Visual template and application shell | | |
+| 2 | Alpha | Initial working functionality | | |
+| 3 | Beta | Feature completion and stabilisation | | |
+| 4 | RC | Production testing candidate | | |
+| 5 | RTM | Final approved release | | |
+
+Add, split or rename stages where the project needs it. Each stage must be independently reviewable.
+
+## 13. Acceptance criteria
+
+### Application-wide criteria
+
+- [ ]
+- [ ]
+- [ ]
+
+### Functional criteria
+
+- [ ]
+- [ ]
+
+### Visual criteria
+
+- [ ]
+- [ ]
+
+### Reliability, performance and security criteria
+
+- [ ]
+- [ ]
+
+### Platform and release criteria
+
+- [ ]
+- [ ]
+
+## 14. Known issues, assumptions and open decisions
+
+| Item | Type (known issue / assumption / decision) | Impact | Proposed default or resolution | Owner decision |
+|---|---|---|---|---|
+| | | | | |
+
+The agent must distinguish facts from assumptions. Ask the owner only about decisions that materially block planning or implementation.
+
+## 15. Project-specific rules and approvals
+
+Record decisions that refine the universal standards.
+
+- Approved deviations:
+  - Title bar 32 DIP (zamiast 40) na żądanie użytkownika.
+  - Okno min. 1080×700 i początkowe 1440×920 (układ compact).
+  - Typografia 14–15 DIP zamiast 13.
+  - Kontrolki 42–48 DIP.
+  - Brak angielskiej lokalizacji (do uzupełnienia).
+- Explicitly prohibited behaviour:
+- Owner-approved technical choices:
+- Approval required before:
+- Other project-specific instructions:
+  - Motywy: RetroLama/ModernLama × Light/Dark + System.
+  - Ikona okna zależna od motywu; ikona EXE stała (Modern).
+  - Dane tylko lokalnie + wybrany serwer Ollama.
+  - Historia rozmów i ustawienia w katalogu danych użytkownika.
+
+A conflict with a universal standard must be raised and approved explicitly; do not silently override it.

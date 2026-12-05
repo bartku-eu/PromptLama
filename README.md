@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="images/PromptLama_Logo.png" alt="PromptLama" width="150" />
+  <img src="assets/images/PromptLama_Logo.png" alt="PromptLama" width="150" />
 </p>
 
 <h1 align="center">PromptLama</h1>
@@ -96,15 +96,15 @@ PromptLama nie wysyła danych nigdzie poza wybrany przez Ciebie serwer Ollama. H
 
 ```
 PromptLama.sln
-PromptLama/            # projekt Avalonia UI
+src/PromptLama/        # projekt Avalonia UI
   App.axaml            # motyw retro, style kontrolek
   MainWindow.axaml     # układ okna, panel boczny, edytor wiadomości
   AppSettings.cs       # model ustawień i atomowy zapis
   OllamaClient.cs      # komunikacja z API Ollama
   MarkdownMessageRenderer.cs
-images/                # logo i grafiki źródłowe
+assets/images/        # logo i grafiki źródłowe
 icon.png               # ikona aplikacji/projektu 256×256 (panel OpenCode)
-icons/                 # zestaw ikon .ico
+assets/icons/         # zestaw ikon .ico
 licenses/              # teksty licencji bibliotek zewnętrznych
 docs/screenshots/      # zrzuty ekranu motywów (Avalonia.Headless)
 ```
