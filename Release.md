@@ -1,256 +1,487 @@
-# Release.md — Development Phases, Versioning and Releases
+# Release.md — Development Phases, Build IDs and Releases
 
 ## 1. Purpose
 
-This document defines the application lifecycle, version progression, stage acceptance, development packages, RC test packages and final RTM distribution.
+This document defines the application lifecycle, build identity,
+production versioning, stage approval, local development output,
+milestone packages and final RTM distribution.
 
-The release folder layout is defined in `Structure.md`. Git and GitHub operations are defined in `Github.md`.
+- `Structure.md` defines repository and package layout.
+- `Github.md` defines source checkpoints, commits, tags and publication.
+- `Environment.md` defines the toolchain and the missing-tool policy.
+- The selected stack profile defines the exact build and package
+  commands.
 
-The owner chooses the target platforms and package formats for RC and RTM. The agent must ask at the appropriate stage; it must not silently build or publish a larger or smaller release scope than the owner selected.
+The owner chooses target platforms and package formats for RC and RTM.
+The agent must ask at the appropriate stage and must not silently change
+the approved release scope.
 
-## 2. Release phases
+## 2. Lifecycle phases
 
-Use the following lifecycle. A project may have multiple stages within a phase.
-
-| Phase | Meaning | Typical state |
+| Phase | Meaning | Package in `Releases/` |
 |---|---|---|
-| Pre-Alpha | Initial visual template and application shell | UI foundation, navigation, shared controls and themes are being established |
-| Alpha | Initial functional application | Main workflows exist but features and behaviour may still be incomplete |
-| Beta | Functionally broad and stabilising application | Main features are implemented; integration, reliability and regression work are underway |
-| RC (Release Candidate) | Candidate for production testing | Feature scope is frozen; production-like testing, polish and release checks are underway |
-| RTM | Final approved production release | Owner has accepted the final product and selected production packages have been prepared |
+| Pre-Alpha | Initial visual template and application shell | No |
+| Alpha | Initial functional application | Yes, after owner approval |
+| Beta | Broad feature implementation and stabilisation | Yes, after owner approval |
+| RC | Production testing candidate | Yes, after owner approval |
+| RTM | Final approved production release | Yes, after owner approval |
 
-The owner may approve a different phase assignment when the actual project scope justifies it. Do not label a build RC or RTM merely because it compiles.
+A project may have multiple development stages and multiple builds
+within one phase. Do not label a build Alpha, Beta, RC or RTM merely
+because it compiles. The owner may approve a different phase assignment
+when justified.
 
-## 3. Versioning
+## 3. Build identity
 
-Use semantic versioning with a pre-release identifier before RTM.
+Every build attempt receives a unique Build ID:
 
-- The first RTM release is `1.0.0` (displayed as version `1.0` if the UI uses a shorter format).
-- Pre-RTM versions progress towards `1.0.0`.
-- Use phase identifiers: `pre-alpha`, `alpha`, `beta`, and `rc`.
-- Add a monotonically increasing pre-release/build counter so every accepted stage package has a unique, traceable version.
+`YYMMDDNNN`
 
-Recommended examples:
+- `YY`: two-digit local calendar year.
+- `MM`: month.
+- `DD`: day.
+- `NNN`: project-wide sequence for that local date, from `001` to `999`.
 
-- `0.1.0-pre-alpha.1` — first visual-template stage.
-- `0.2.0-alpha.1` — first initial-functional stage.
-- `0.5.0-beta.1` — stabilisation stage.
-- `0.9.0-rc.1` — first production-test candidate.
-- `1.0.0` — RTM.
+Examples: `261209001`, `261209002`, `261210001`.
 
-These are examples, not mandatory fixed phase numbers. The agent must maintain a consistent progression for the specific project. Increment the pre-release counter for each new accepted stage build within a phase. When moving to a new phase, update the phase identifier and choose the next sensible version without moving backwards.
+The sequence is shared across phases, stacks and configurations within
+the project. It resets to `001` on the next local calendar day.
 
-Do not invent or reset an existing project's version. Inspect the current version source (project properties, shared build properties, assembly metadata or established version file) and continue it. Keep one authoritative version source wherever practical.
+### 3.1 Allocation rules
 
-A stage may produce several local test builds while fixes are being made. Those builds must be identifiable, but do not create a new accepted-stage version for every trivial rebuild. The stage's final accepted package receives the stage version.
+1. Allocate the ID before compilation begins.
+2. Persist the new counter value before invoking the compiler.
+3. Never reuse an allocated ID, including after a failed or cancelled
+   build.
+4. Protect allocation with an exclusive lock so parallel builds cannot
+   receive the same ID.
+5. Use one authoritative project-level `build-state.json`.
+6. Track the state file in Git so a checkpoint preserves the latest
+   counter.
+7. Do not commit the state file after every build; include it in the next
+   coherent checkpoint.
+8. If state is missing, malformed or inconsistent with repository
+   history, stop and investigate. Do not silently reset it.
+9. If the daily sequence reaches `999`, stop and ask the owner before
+   changing the format.
+10. A local counter cannot guarantee uniqueness across disconnected
+    clones or build machines. If multiple machines build the same
+    project, agree on a shared allocation mechanism or owner-managed
+    policy first.
 
-## 4. Stage completion and approval
+The build script must record the ID and build result in logs or a
+manifest. A failed build consumes its ID; gaps are expected.
 
-A stage is complete only when:
+Reference implementation: `tools/allocate_build_id.py`.
 
-- its agreed scope is implemented;
-- acceptance criteria have been checked;
-- relevant builds and tests have run;
-- UI changes have fresh Avalonia.Headless screenshots, inspected by the agent and presented to the owner;
-- known limitations and failed/unavailable checks are reported;
-- the local package has been prepared when the application is launchable.
+### 3.2 .NET metadata
 
-The agent presents the result and waits for explicit owner acceptance. After acceptance, it commits and pushes the stage as defined in `Github.md`. Only then may it start the next stage.
+Do not use the nine-digit Build ID as an `AssemblyVersion` or
+`AssemblyFileVersion`; those fields accept limited numeric components.
 
-## 5. Development-stage package
+Use valid assembly/file version values and expose the Build ID through
+`AssemblyInformationalVersion`, a generated metadata class, a dedicated
+property or another suitable string field. Keep one authoritative source
+where practical.
 
-For every completed, launchable development stage before RC, prepare a local Windows x64 Release, framework-dependent package.
+Recommended pattern:
 
-Requirements:
+- `AssemblyVersion` / `FileVersion`: a valid technical version, fixed
+  for the development line (for example `1.0.0.0`).
+- `InformationalVersion`: `<Phase> Build <BuildID>` before RTM,
+  `<SemVer> Build <BuildID>` after RTM.
+- A generated `BuildInfo` class or project property exposes the same
+  values to the About screen.
 
-- Windows 11 development environment.
-- Windows x64.
-- Release configuration.
-- Framework-dependent; do not bundle the .NET runtime before RTM.
-- No ZIP archive.
-- Place the package under `Releases/<ApplicationName>-<Version>/`.
-- The complete contents of that folder must follow the distributable layout in `Structure.md`.
-- Do not create a separate `App/` wrapper unless `Structure.md` or a project-specific approved decision explicitly requires one.
-- Keep the EXE and files required for normal .NET dependency probing in working locations. Do not move DLLs or runtime files merely to make the folder look cleaner.
-- Create a Windows shortcut only if it is part of the agreed package convention or requested by the project. If created, verify it is a real `.lnk` with a correct target and working directory.
+### 3.3 Android metadata
 
-Validate that the EXE and required runtime files exist, the package is framework-dependent, and the application launches where possible. State the exact package path, version, architecture, deployment mode, runtime prerequisite and test results. Never claim launch verification if it was not performed.
+Android has two independent version fields:
 
-Do not upload these local stage packages to GitHub Releases unless the owner explicitly asks.
+- `versionCode`: a positive 32-bit integer used by the platform to order
+  installations. It must increase for every artifact that may be
+  installed over another.
+- `versionName`: a human-readable string shown to users.
 
-## 6. Phase-specific expectations
+Rules:
 
-### Pre-Alpha — visual foundation
+- Store the current `versionCode` in `build-state.json` and increment it
+  together with each allocated Build ID.
+- Pre-RTM `versionName`: `<Phase>-<BuildID>` (for example
+  `Alpha-261209001`).
+- RTM `versionName`: the production version (for example `1.0.0`).
+- Expose the Build ID to the application through a build constant
+  (`BuildConfig.BUILD_ID` in Kotlin, a generated constant in MAUI) so the
+  About screen can display both values.
+- Never hard-code a constant `versionCode`; it blocks APK updates.
+- Never use the nine-digit Build ID as `versionCode`.
 
-Focus:
+### 3.4 Display
 
-- window shell and title bar;
-- navigation foundation;
-- typography, spacing, colours and shared controls;
-- Light, Dark and System themes;
-- representative screens and responsive behaviour.
+Before RTM, display phase and Build ID:
 
-Required visual evidence:
+- `Pre-Alpha · Build 261209001`
+- `Alpha · Build 261209014`
+- `Beta · Build 261215006`
+- `RC · Build 261220003`
 
-- Avalonia.Headless screenshots of the real application UI;
-- screenshots of important initial views and theme variants;
-- explicit report of any headless limitations.
+After RTM, display production version and Build ID:
 
-This phase is especially important for owner review of the shared visual direction. Do not proceed to substantial feature implementation until the stage is accepted.
+- `Version 1.0.0 · Build 270101001`
 
-### Alpha — initial functionality
+The production version is not replaced by the Build ID.
 
-Focus:
+## 4. Production versioning
 
-- core application architecture;
-- essential workflows;
-- first usable feature set;
-- initial persistence and error handling where needed.
+There are no `0.x.x` semantic product versions for Pre-Alpha, Alpha,
+Beta or RC. Those phases use their phase label and Build ID.
 
-Test core happy paths and important failure/empty states. Clearly identify incomplete functionality.
+The first approved RTM is `1.0.0` unless the owner explicitly approves
+another starting version. Later approved RTMs use semantic versioning:
 
-### Beta — stabilisation
+- PATCH (`1.0.1`): backward-compatible bug fixes.
+- MINOR (`1.1.0`): backward-compatible functionality.
+- MAJOR (`2.0.0`): incompatible changes or major product evolution.
 
-Focus:
+A production version is assigned only when an RTM is approved and
+prepared. A development build, Alpha, Beta or RC does not consume a
+production version. If an RTM candidate is rejected, fix it and issue a
+new RC Build ID; do not increment the production version.
 
-- remaining planned features;
-- integration between modules;
-- persistence, settings and localization;
-- error handling, accessibility and performance;
-- regression testing.
+## 5. Ordinary builds and local output
 
-Avoid introducing unnecessary new scope. Fix defects and verify the whole application more broadly.
+Ordinary development builds are not release packages.
 
-### RC — production testing candidate
+- Keep normal compiler output in the stack's standard output directories:
+  `bin/` and `obj/` for .NET, `app/build/` for Kotlin/Gradle.
+- Do not copy every build to `Releases/`.
+- Do not create a mandatory `Dev Build/` archive directory.
+- Do not ZIP ordinary development builds.
+- Pre-Alpha does not create a distributable package.
+- Keep the current local build output available for testing; clean only
+  when safe.
+- A developer may make an explicitly requested temporary copy for a
+  specific test, but it is not an official release.
 
-Focus:
+For ordinary builds, report the Build ID, stack, configuration, target
+framework, result and relevant test outcome.
 
-- feature completeness and scope freeze;
-- production-like use and owner testing;
-- regression, usability, performance and reliability;
-- localization and theme verification;
-- platform/package checks;
-- release documentation preparation.
+## 6. Milestone package approval
 
-An RC is a candidate, not an automatic final release. Critical or high-impact defects must be resolved and retested. Additional RC builds may be issued with incremented identifiers.
+`Releases/` contains only owner-approved Alpha, Beta, RC and RTM
+packages.
 
-#### 6.1 RC platform selection
+The agent may recommend a milestone when its criteria appear satisfied.
+It must present:
 
-When entering the RC phase, the agent must ask the owner which test package set to prepare. Present these choices:
+- phase and proposed Build ID/version;
+- stack, targets and package formats;
+- scope and acceptance criteria;
+- build, test and screenshot evidence;
+- known issues and unverified checks;
+- proposed package contents and signing status.
 
-1. **Windows only** — Windows x64, framework-dependent and self-contained.
-2. **Debian only** — Debian x64, framework-dependent and self-contained.
-3. **Fedora only** — Fedora x64, framework-dependent and self-contained.
-4. **Flatpak only** — Flatpak test package.
-5. **Full Linux** — Debian and Fedora (framework-dependent and self-contained variants) plus Flatpak.
-6. **Full set** — Windows x64 (framework-dependent and self-contained) plus the full Linux set above.
+Then ask the owner for explicit approval to prepare the milestone
+package. Do not prepare or label an official milestone package before
+approval.
 
-Do not assume that every RC must include every platform. Build only the option selected by the owner. If a selected target cannot be built or tested in the available environment, explain the limitation and do not silently substitute another target.
+Approval to create a local package is not approval to publish a GitHub
+Release, upload binaries publicly or change repository visibility.
 
-RC packages are test deliverables in folders. Do not create ZIP archives for RC by default.
+## 7. Package naming and retention
 
-### RTM — final release
+Use:
+
+- `Releases/<ApplicationName>-Alpha-<BuildID>/`
+- `Releases/<ApplicationName>-Beta-<BuildID>/`
+- `Releases/<ApplicationName>-RC-<BuildID>/`
+- `Releases/<ApplicationName>-<RTMVersion>/`
+
+Examples:
+
+- `Notes-Alpha-261209014`
+- `Notes-Beta-261215006`
+- `Notes-RC-261220003`
+- `Notes-1.0.0`
+
+Platform layout inside a milestone folder:
+
+- Single-target milestone: artifact files at the package root.
+- Multi-target milestone: one subfolder per selected platform:
+  `windows-x64/`, `linux-x64/`, `android/`.
+
+Never overwrite an existing milestone package. Each approved milestone is
+a separate immutable snapshot. Keep previous releases unless the owner
+explicitly approves cleanup.
+
+## 8. Phase-specific packages
+
+### 8.1 Avalonia — Alpha and Beta
+
+For an approved, launchable Alpha or Beta milestone, the default package
+is:
+
+- Windows x64;
+- Release configuration;
+- framework-dependent;
+- no ZIP archive by default;
+- package folder follows `Structure.md`.
+
+The package must include the `.exe`, application assemblies,
+`.deps.json`, `.runtimeconfig.json`, required native libraries and
+content assets in the locations expected by the .NET host. Do not move
+runtime files merely to make the folder look tidy.
+
+State the runtime prerequisite. If the package is framework-dependent,
+the owner needs the matching .NET Desktop Runtime on the test machine.
+If the owner prefers a package that runs without installing .NET, use a
+self-contained folder or ZIP and record that choice.
+
+### 8.2 Avalonia — RC
+
+RC is a candidate, not an automatic final release. Feature scope should
+be frozen. Critical or high-impact defects must be resolved and retested.
+Additional RC packages use new Build IDs and separate folders.
+
+For the selected targets, prepare:
+
+- Windows x64: framework-dependent and self-contained variants.
+- Linux x64 (optional): framework-dependent and self-contained variants.
+
+Run the Avalonia.Headless screenshot suite and inspect the output before
+presenting the RC.
+
+### 8.3 Android — Alpha, Beta and RC
+
+For MAUI and Kotlin Android projects, the milestone artifact is an
+installable APK:
+
+- `Releases/<App>-<Phase>-<BuildID>/<App>-<Phase>-<BuildID>.apk`
+  for a single-target milestone;
+- `Releases/<App>-<Phase>-<BuildID>/android/<App>-<Phase>-<BuildID>.apk`
+  when the milestone also contains other platforms.
+
+Rules:
+
+- Alpha/Beta: a debug-signed APK is acceptable for owner testing if no
+  release keystore is available. Label it clearly as debug-signed.
+- RC/RTM: a release-signed APK is required.
+- AAB is optional and is produced only when store distribution is
+  required. An AAB is not directly installable; use `bundletool` to test
+  it.
+- Report `versionCode`, `versionName`, `minSdk`, `targetSdk`, signing
+  status and the exact APK path.
+- Never commit a keystore, `keystore.properties` or signing passwords.
+- The owner installs the APK on a real device and reports the result.
+
+### 8.4 Linux — optional pre-RTM
+
+Linux is optional. When the owner selects it before RTM, prepare a
+package that is easy to run on Debian:
+
+- self-contained `linux-x64` publish;
+- package folder plus a `.tar.gz` archive;
+- no installer by default.
+
+Place it in `linux-x64/` when the milestone is multi-target, or at the
+package root for a Linux-only milestone.
+
+## 9. RC platform selection
+
+When entering RC, ask the owner which test package set to prepare:
+
+1. Windows only — Avalonia, Windows x64, framework-dependent and
+   self-contained.
+2. Android only — APK for the selected Android stack.
+3. Linux only — Avalonia, Debian x64, framework-dependent and
+   self-contained.
+4. Windows and Android.
+5. Full set — Windows, Android and Linux.
+
+Build only the selected option. If a selected target cannot be built or
+tested in the available environment, explain the limitation and do not
+silently substitute another target.
+
+RC packages are folders, not ZIP archives by default. Android APKs are
+the exception: the APK is a file inside the folder.
+
+## 10. RTM — final production release
 
 RTM requires explicit owner approval.
 
-Before preparing RTM, the agent must ask the owner to select the release scope:
+### 10.1 Selection
 
-- **Windows only**;
-- **Linux only**;
-- **Full set** (Windows and Linux).
+Before preparing RTM, ask the owner to select the platforms included in
+this RTM:
 
-This selection controls which platform releases are prepared for this RTM. The owner may release one platform publicly while continuing to test another platform; the later platform can receive its own separately prepared and approved RTM release. Do not hold back a selected platform merely because another platform is not ready, and do not imply that an unselected platform has been released.
+- Windows;
+- Android;
+- Linux;
+- any combination of the above.
 
-If Linux is selected, ask which Linux package scope to prepare:
+An unselected platform is not implied to be released. One platform may
+be released while another continues testing; the later platform can
+receive its own separately approved RTM.
 
-1. **Flatpak only** — the default and recommended option because of its broad distribution potential.
-2. **Debian only** — `.deb`.
-3. **Fedora only** — `.rpm`.
-4. **Full Linux** — `.deb`, `.rpm` and Flatpak.
+### 10.2 Windows (Avalonia)
 
-If Windows is selected, ask which Windows installer format to create:
+If Windows is selected, ask which installer format to prepare:
 
-1. `.exe` installer;
-2. `.msi` installer;
-3. both `.exe` and `.msi`.
+1. `.exe` installer.
+2. `.msi` installer.
+3. Both.
 
-The installer should remain simple and basic. Do not add unnecessary screens, bundled offers, telemetry, launchers or unrelated components.
+Normally a Windows RTM includes at least one installer selected by the
+owner; a portable ZIP is not a substitute. The installer cannot be built
+in the Linux agent container without Windows tooling or CI.
 
-In addition to the selected installers, prepare portable packages for the selected platform(s):
+If no Windows build environment or CI is available, the agent must:
 
-- Windows x64 portable;
-- Linux x64 portable for the selected Linux target scope.
+1. report that the installer cannot be produced;
+2. ask the owner whether to approve a portable-only Windows RTM;
+3. record the exception in `Project.md` and in the release report.
 
-Portable packages should default to self-contained deployment so the user does not need to install the .NET runtime separately. Package each portable distribution as a `.zip` archive. Clearly label the operating system, architecture, version and deployment mode. Do not treat a portable ZIP as an installer.
+Also prepare a self-contained Windows x64 portable ZIP. Clearly label
+OS, architecture, version and deployment mode.
 
-Before RTM:
+### 10.3 Android
 
-1. Confirm all agreed features and acceptance criteria are complete.
+If Android is selected:
+
+- build a release-signed APK;
+- optionally build an AAB when store distribution is required;
+- verify `versionCode` is greater than the previous published build;
+- report signing status and the exact artifact path;
+- ask the owner to install the APK on a real device before RTM approval.
+
+### 10.4 Linux (optional)
+
+If Linux is selected, ask which package scope to prepare:
+
+1. Flatpak only — default and recommended.
+2. Debian only — `.deb`.
+3. Fedora only — `.rpm`.
+4. Full Linux — `.deb`, `.rpm` and Flatpak.
+
+Also prepare a self-contained portable archive for the selected Linux
+scope. Before building, follow the preflight in section 12.
+
+### 10.5 RTM validation
+
+Before declaring RTM ready:
+
+1. Confirm agreed features and acceptance criteria are complete.
 2. Run the full available test suite and regression checks.
-3. Run and inspect the headless UI screenshot suite.
-4. Verify startup, shutdown, settings persistence, localization, themes, About information and error handling.
-5. Verify the selected target platforms in suitable environments where available. Clearly identify unverified environments.
-6. Build the installer formats selected by the owner.
-7. Build self-contained portable ZIP packages for the selected platform scope.
-8. Verify each package in an appropriate clean target environment where possible.
-9. Prepare final release notes, prerequisites and known issues.
-10. Prepare the final GitHub presentation and release assets following `Github.md`.
-11. Obtain the owner's explicit approval before publishing the GitHub Release or changing repository visibility.
+3. Run and inspect the automated UI screenshot suite for each selected
+   stack.
+4. Verify startup, shutdown, settings persistence, localization, themes,
+   About information and error handling.
+5. Verify selected platforms in suitable environments where available;
+   identify unverified environments.
+6. Build the selected installers and portable packages.
+7. Verify packages in clean target environments where possible.
+8. Test install, update and uninstall behaviour where applicable.
+9. Confirm user settings and data are preserved on uninstall.
+10. Prepare final release notes, prerequisites and known issues.
+11. Prepare the GitHub presentation following `Github.md`.
+12. Obtain explicit owner approval before publishing a GitHub Release or
+    changing repository visibility.
 
-RTM is version `1.0.0` unless the owner explicitly approves another initial production version.
+The first RTM is `1.0.0` unless the owner approves another initial
+version.
 
-## 7. Installer behaviour and RTM package validation
+## 11. Installer behaviour and validation
 
-Use a consistent, simple installation experience across applications and supported installer formats. Where the platform supports the relevant behaviour, installers should provide:
+Use a simple, basic installation experience. Where supported, installers
+should provide:
 
-- installation to a user-selected destination folder;
-- a Start menu entry on Windows;
-- an optional desktop shortcut on Windows;
-- a proper uninstall mechanism;
-- preservation of the user's settings and data when the application is uninstalled;
-- the ability to install a newer version over an existing installation to update the application.
+- user-selected destination folder;
+- Start menu entry on Windows;
+- optional desktop shortcut on Windows;
+- proper uninstall mechanism;
+- preservation of user settings and data during uninstall;
+- installation of a newer version over an existing installation.
 
-Do not remove user settings or data as part of normal uninstallation. If an installer or platform cannot provide one of these behaviours in the expected way, document the platform-specific limitation rather than silently changing the policy.
+Do not add unnecessary screens, bundled offers, telemetry, launchers or
+unrelated components.
 
-For every RTM installer and portable variant, verify and report:
+For every RTM installer and portable variant, report:
 
-- application version and build;
-- operating system and architecture;
+- application version and Build ID;
+- OS and architecture;
 - package format and deployment mode;
-- package contents and expected executable/launcher;
-- runtime and native system prerequisites;
-- installation, update and uninstall behaviour where applicable;
-- whether user settings/data are preserved on uninstall;
-- successful launch result, if tested;
-- test environment and any limitations.
+- package contents and executable/launcher;
+- runtime and native prerequisites;
+- install, update and uninstall results where applicable;
+- data preservation result;
+- launch result, if tested;
+- test environment and limitations.
 
-For Linux, document genuine system package/runtime prerequisites concisely. Do not claim Debian/Fedora support based solely on a successful build. Flatpak packaging and runtime requirements must be verified for the actual Flatpak artifact.
+Do not claim Debian or Fedora support based solely on a successful build.
+Verify the actual package and runtime requirements. Flatpak packaging and
+runtime requirements must be verified for the real artifact.
 
-## 8. Cleanup
+## 12. Linux RTM preflight and missing tools
+
+Linux RTM is conditional on toolchain availability.
+
+Before preparing any Linux RTM artifact, the agent must:
+
+1. Run the preflight from `Environment.md`.
+2. Compare the result with the required package table in
+   `Environment.md`.
+3. List every missing package and the exact install command.
+4. Ask the owner to install the packages or approve a CI/host build.
+5. Mark the Linux artifacts as blocked until the tools are available.
+6. Not silently skip a selected format and not claim Linux support.
+
+Minimum tools for Linux packaging:
+
+| Artifact | Required tools |
+|---|---|
+| `.deb` | `dpkg-deb`, `fakeroot` |
+| `.rpm` | `rpm` (provides `rpmbuild`) |
+| `.rpm` validation | `rpmlint` |
+| Flatpak | `flatpak`, `flatpak-builder`, `appstream`, `desktop-file-utils` |
+| Metadata / ELF fixes | `patchelf`, `zstd` |
+| `.deb` lint | `lintian` |
+
+Flatpak builds require user namespaces. If they are blocked in the agent
+container, build Flatpak on the Debian host or in CI.
+
+The agent must not install system packages without owner approval.
+
+## 13. Cleanup
 
 Clean conservatively.
 
-- Remove only regenerable temporary files and stale outputs that are not needed for active work.
-- Preserve source, assets, configuration, tests, useful screenshots, user data and required third-party notices.
-- Keep the latest useful local test package(s).
+- Remove only regenerable temporary files and stale outputs not needed
+  for active work.
+- Preserve source, assets, configuration, tests, useful screenshots,
+  user data and third-party notices.
+- Keep the latest useful local test output.
 - Never delete the current package under test.
-- Do not delete global SDKs, NuGet caches or files outside the current repository as routine cleanup.
-- Use a preview/dry-run for broad cleanup and report destructive scope before execution.
-- After RTM, remove obsolete build intermediates and temporary test outputs only when safe; preserve final RTM installers, portable ZIP packages and any prior releases the owner wants retained.
+- Do not delete global SDKs, package caches or files outside the
+  repository as routine cleanup.
+- Use a preview or dry-run for broad cleanup.
+- Preserve final RTM installers, portable ZIPs and prior releases the
+  owner wants retained.
 
-## 9. Release report
+## 14. Release report
 
 Every completed stage report must include:
 
-- phase and version;
-- selected target platforms and package formats, where applicable;
+- phase and Build ID;
+- RTM version, if applicable;
+- stack, selected targets and package formats;
 - summary of implemented work;
-- acceptance criteria and their status;
+- acceptance criteria and status;
 - build and test results;
-- screenshots generated and inspected, when applicable;
+- screenshots generated and inspected;
 - known issues and unverified behaviour;
-- local package paths and prerequisites, or why packaging was not possible;
-- Git status and whether owner acceptance is pending.
+- package path for an approved milestone, or why no package was created;
+- signing status for Android;
+- Linux preflight result, when Linux was requested;
+- owner real-platform verification status;
+- Git status and checkpoint/acceptance status.
 
 Do not mark a stage accepted on the owner's behalf.

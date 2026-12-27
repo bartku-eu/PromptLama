@@ -71,18 +71,49 @@ internal static class ThemeManager
         ["#FAFAF5"] = "#141C17", ["#FFFFFF"] = "#253128"
     };
 
+    private static readonly IReadOnlyDictionary<string, string> NoirColors = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["#000000"] = "#000000", ["#1B1B16"] = "#F2EFE7", ["#2A2A24"] = "#D8D3C8",
+        ["#2F5A8F"] = "#9DA7B5", ["#32322A"] = "#141416", ["#33332B"] = "#23211D",
+        ["#3A3A33"] = "#CFC8BA", ["#3E6DA6"] = "#AAB4C2", ["#4A7420"] = "#D4AF37",
+        ["#5A5A4E"] = "#B3AC9E", ["#5E8C2C"] = "#C9A227", ["#5F5F55"] = "#A9A294",
+        ["#6F6F63"] = "#999285", ["#7A7A6E"] = "#928B7E", ["#7CB342"] = "#D4AF37",
+        ["#8C2F22"] = "#E07A6A", ["#8E8E82"] = "#7E786D", ["#A6D065"] = "#D4AF37",
+        ["#A8402F"] = "#E07A6A", ["#A9D268"] = "#D4AF37", ["#B04637"] = "#E07A6A",
+        ["#B0D276"] = "#4A3C1A", ["#B3B1A2"] = "#6A6459", ["#B7DE7C"] = "#D4AF37",
+        ["#BBB8A8"] = "#4A453D", ["#BFDD8B"] = "#4A3C1A", ["#C08A2E"] = "#D4AF37",
+        ["#C4C2B4"] = "#6A6459", ["#C9C6B6"] = "#4A453D", ["#CBE59B"] = "#3B3016",
+        ["#D6D4C8"] = "#3A362F", ["#D8D6C8"] = "#D8D2C4", ["#DBE9C2"] = "#3A3018",
+        ["#DDDBCF"] = "#3A362F", ["#DEDCCF"] = "#34312B", ["#E4E2D8"] = "#2C2A26",
+        ["#E4EDF7"] = "#2A2A33", ["#E6F0D3"] = "#332B16", ["#E7E5D8"] = "#E7E2D6",
+        ["#E9E7DC"] = "#27241F", ["#E9F2DC"] = "#2B2515", ["#EDEBE0"] = "#23211D",
+        ["#EDF3E2"] = "#2A2415", ["#EFF5E4"] = "#1B1A17", ["#F0EFE7"] = "#1F1D19",
+        ["#F2F1EA"] = "#121214", ["#F3F2EA"] = "#161618", ["#F5F4EE"] = "#0E0E10",
+        ["#F6D9D3"] = "#4A2622", ["#FAFAF5"] = "#0A0A0B", ["#FFFFFF"] = "#1A1A1D",
+        ["#26261F"] = "#0E0E10"
+    };
+
     private static readonly Lazy<WindowIcon> ModernWindowIcon = new(
         () => new WindowIcon(AssetLoader.Open(new Uri("avares://PromptLama/PromptLama.ico"))));
     private static readonly Lazy<WindowIcon> RetroWindowIcon = new(
         () => new WindowIcon(AssetLoader.Open(new Uri("avares://PromptLama/PromptLama_Retro.ico"))));
 
     private static string _selection = RetroLight;
+    private static bool _noir;
     private static bool _systemMonitorAttached;
 
     public static event EventHandler? ThemeChanged;
 
     public static bool IsModern => _selection.Contains("ModernLama", StringComparison.OrdinalIgnoreCase);
+    public static bool IsNoir => _noir;
     public static string Selection => _selection;
+
+    public static void SetNoir(bool enabled)
+    {
+        if (_noir == enabled) return;
+        _noir = enabled;
+        Apply(_selection);
+    }
 
     /// <summary>Ikona okna dopasowana do rodziny motywu. Ikona pliku EXE pozostaje Modern.</summary>
     public static WindowIcon WindowIcon => IsModern ? ModernWindowIcon.Value : RetroWindowIcon.Value;
@@ -96,7 +127,7 @@ internal static class ThemeManager
         AttachSystemThemeMonitor(app);
 
         var isSystem = _selection is RetroSystem or ModernSystem;
-        var isDark = _selection == RetroDark || _selection == ModernDark ||
+        var isDark = _noir || _selection == RetroDark || _selection == ModernDark ||
                      (isSystem && app.PlatformSettings?.GetColorValues().ThemeVariant == PlatformThemeVariant.Dark);
         var isModern = IsModern;
 
@@ -108,6 +139,8 @@ internal static class ThemeManager
 
             var overrides = isDark ? ModernDarkOverrides : ModernLightOverrides;
             if (isModern && overrides.TryGetValue(color, out var modernValue)) value = modernValue;
+
+            if (_noir && NoirColors.TryGetValue(color, out var noirValue)) value = noirValue;
 
             app.Resources[$"C_{color[1..]}"] = new SolidColorBrush(Color.Parse(value));
         }

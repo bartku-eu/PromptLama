@@ -6,13 +6,18 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationIcon>PromptLama.ico</ApplicationIcon>
-    <Version>1.0.0-beta</Version>
+    <Version>1.0.0</Version>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <FileVersion>1.0.0.0</FileVersion>
-    <PromptLamaBuildStamp>$([System.DateTime]::Now.ToString('yyyyMMdd.HHmmss.fff'))</PromptLamaBuildStamp>
-    <InformationalVersion>$(Version)+$(PromptLamaBuildStamp)</InformationalVersion>
+    <BuildPhase Condition="'$(BuildPhase)' == ''">Beta</BuildPhase>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <InformationalVersion>$(BuildPhase) Build $(BuildId)</InformationalVersion>
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
+
+  <Target Name="EnsureBuildId" BeforeTargets="GenerateAssemblyInfo">
+    <Error Condition="'$(BuildId)' == ''" Text="Brak BuildId. Uruchom tools/build.ps1 (alokuje Build ID) lub podaj -p:BuildId=&lt;YYMMDDNNN&gt;." />
+  </Target>
 
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.1.4" />
@@ -23,12 +28,16 @@
     <PackageReference Include="Markdig" Version="1.4.0" />
     <PackageReference Include="PdfPig" Version="0.1.12" />
     <PackageReference Include="Docnet.Core" Version="2.6.0" />
+    <PackageReference Include="PDFsharp" Version="6.2.0" />
     <PackageReference Include="TesseractOCR" Version="5.5.2" />
+    <InternalsVisibleTo Include="PromptLama.Tests" />
     <AvaloniaResource Include="PromptLama.ico" />
     <AvaloniaResource Include="PromptLama_Retro.ico" />
     <AvaloniaResource Include="PromptLama.png" />
     <AvaloniaResource Include="PromptLama_Retro.png" />
     <AvaloniaResource Include="Assets\*.ttf" />
+    <Content Include="Assets\SpaceMono-Regular.ttf" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="Assets\SpaceMono-Bold.ttf" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="tessdata\pol.traineddata" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="tessdata\LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>

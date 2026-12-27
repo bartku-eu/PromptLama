@@ -7,21 +7,21 @@
     <FontFamily x:Key="MonoFont">Cascadia Mono,Consolas,DejaVu Sans Mono,monospace</FontFamily>
 
     <ControlTheme x:Key="RetroToggleTheme" TargetType="ToggleSwitch">
-      <Setter Property="Width" Value="40" />
-      <Setter Property="Height" Value="22" />
+      <Setter Property="Width" Value="30" />
+      <Setter Property="Height" Value="18" />
       <Setter Property="Cursor" Value="Hand" />
       <Setter Property="Focusable" Value="True" />
       <Setter Property="Template">
         <ControlTemplate>
-          <Grid Background="Transparent" Width="40" Height="22">
-            <Border Name="Track" Width="40" Height="22" CornerRadius="11"
-                    Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource C_1B1B16}" BorderThickness="1.5"
+          <Grid Background="Transparent" Width="30" Height="18">
+            <Border Name="Track" Width="30" Height="18" CornerRadius="9"
+                    Background="{DynamicResource C_FFFFFF}" BorderBrush="{DynamicResource C_1B1B16}" BorderThickness="1.3"
                     HorizontalAlignment="Center" VerticalAlignment="Center" />
-            <Panel Name="PART_MovingKnobs" Width="40" Height="22">
-              <Ellipse Name="SwitchKnobOff" Width="13" Height="13" Fill="{DynamicResource C_1B1B16}"
-                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="5,0,0,0" />
-              <Ellipse Name="SwitchKnobOn" Width="13" Height="13" Fill="{DynamicResource C_A9D268}" IsVisible="False"
-                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="22,0,0,0" />
+            <Panel Name="PART_MovingKnobs" Width="30" Height="18">
+              <Ellipse Name="SwitchKnobOff" Width="12" Height="12" Fill="{DynamicResource C_1B1B16}"
+                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="3,0,0,0" />
+              <Ellipse Name="SwitchKnobOn" Width="12" Height="12" Fill="{DynamicResource C_A9D268}" IsVisible="False"
+                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="15,0,0,0" />
             </Panel>
           </Grid>
         </ControlTemplate>
@@ -53,22 +53,22 @@
     </ControlTheme>
 
     <ControlTheme x:Key="ModernToggleTheme" TargetType="ToggleSwitch">
-      <Setter Property="Width" Value="40" />
-      <Setter Property="Height" Value="22" />
+      <Setter Property="Width" Value="30" />
+      <Setter Property="Height" Value="18" />
       <Setter Property="Cursor" Value="Hand" />
       <Setter Property="Focusable" Value="True" />
       <Setter Property="Template">
         <ControlTemplate>
-          <Grid Background="Transparent" Width="40" Height="22">
-            <Border Name="Track" Width="40" Height="22" CornerRadius="11"
+          <Grid Background="Transparent" Width="30" Height="18">
+            <Border Name="Track" Width="30" Height="18" CornerRadius="9"
                     Background="{DynamicResource C_E4E2D8}" BorderBrush="Transparent" BorderThickness="0"
                     HorizontalAlignment="Center" VerticalAlignment="Center" />
-            <Panel Name="PART_MovingKnobs" Width="40" Height="22">
-              <Ellipse Name="SwitchKnobOff" Width="16" Height="16" Fill="{DynamicResource C_FFFFFF}"
+            <Panel Name="PART_MovingKnobs" Width="30" Height="18">
+              <Ellipse Name="SwitchKnobOff" Width="12" Height="12" Fill="{DynamicResource C_FFFFFF}"
                        Stroke="{DynamicResource C_C9C6B6}" StrokeThickness="1"
                        HorizontalAlignment="Left" VerticalAlignment="Center" Margin="3,0,0,0" />
-              <Ellipse Name="SwitchKnobOn" Width="16" Height="16" Fill="{DynamicResource C_FFFFFF}" IsVisible="False"
-                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="21,0,0,0" />
+              <Ellipse Name="SwitchKnobOn" Width="12" Height="12" Fill="{DynamicResource C_FFFFFF}" IsVisible="False"
+                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="15,0,0,0" />
             </Panel>
           </Grid>
         </ControlTemplate>
@@ -162,17 +162,17 @@
       <Setter Property="Background" Value="{DynamicResource C_5E8C2C}" />
     </Style>
     <Style Selector="Window.modern ToggleSwitch.option /template/ Ellipse#SwitchKnobOff">
-      <Setter Property="Width" Value="16" />
-      <Setter Property="Height" Value="16" />
+      <Setter Property="Width" Value="12" />
+      <Setter Property="Height" Value="12" />
       <Setter Property="Fill" Value="{DynamicResource C_FFFFFF}" />
       <Setter Property="Stroke" Value="{DynamicResource C_C9C6B6}" />
       <Setter Property="StrokeThickness" Value="1" />
       <Setter Property="Margin" Value="3,0,0,0" />
     </Style>
     <Style Selector="Window.modern ToggleSwitch.option /template/ Ellipse#SwitchKnobOn">
-      <Setter Property="Width" Value="16" />
-      <Setter Property="Height" Value="16" />
-      <Setter Property="Margin" Value="21,0,0,0" />
+      <Setter Property="Width" Value="12" />
+      <Setter Property="Height" Value="12" />
+      <Setter Property="Margin" Value="15,0,0,0" />
     </Style>
     <Style Selector="Window.modern ComboBox.model">
       <Setter Property="Padding" Value="12,8,10,8" />
@@ -190,6 +190,67 @@
     </Style>
     <Style Selector="Window.modern ToggleSwitch.option">
       <Setter Property="Theme" Value="{StaticResource ModernToggleTheme}" />
+    </Style>
+
+    <Style Selector="Border.floatingPill">
+      <Setter Property="Background" Value="{DynamicResource C_F2F1EA}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource C_DEDCCF}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="15" />
+      <Setter Property="Padding" Value="5,5,10,5" />
+      <Setter Property="MinHeight" Value="30" />
+      <Setter Property="Opacity" Value="0.94" />
+      <Setter Property="BoxShadow" Value="0 1 5 0 #26000000" />
+    </Style>
+    <Style Selector="Border.floatingPill.contextPill">
+      <Setter Property="Padding" Value="8,5,8,5" />
+    </Style>
+    <Style Selector="Border.floatingPill.folderPill">
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="Button.folderLink">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="12,5" />
+      <Setter Property="CornerRadius" Value="15" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.folderLink:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource C_EDEBE0}" />
+    </Style>
+    <Style Selector="Button.folderLink:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource C_E4E2D8}" />
+    </Style>
+    <Style Selector="Button.historyMenu">
+      <Setter Property="Opacity" Value="0" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+    <Style Selector="ListBox.history ListBoxItem:pointerover Button.historyMenu, ListBox.history ListBoxItem:focus Button.historyMenu, ListBox.history ListBoxItem:focus-within Button.historyMenu">
+      <Setter Property="Opacity" Value="1" />
+      <Setter Property="IsHitTestVisible" Value="True" />
+    </Style>
+    <Style Selector="ToggleSwitch.option.danger /template/ Border#Track">
+      <Setter Property="Background" Value="{DynamicResource C_B04637}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource C_B04637}" />
+    </Style>
+    <Style Selector="ToggleSwitch.option.danger:checked /template/ Border#Track">
+      <Setter Property="Background" Value="{DynamicResource C_B04637}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource C_B04637}" />
+    </Style>
+    <Style Selector="ToggleSwitch.option.danger:checked:pointerover /template/ Border#Track">
+      <Setter Property="Background" Value="{DynamicResource C_B04637}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource C_B04637}" />
+    </Style>
+    <Style Selector="ToggleSwitch.option.danger /template/ Ellipse#SwitchKnobOn">
+      <Setter Property="Fill" Value="#FFFFFF" />
+    </Style>
+    <Style Selector="ToggleSwitch.option.danger /template/ Ellipse#SwitchKnobOff">
+      <Setter Property="Fill" Value="{DynamicResource C_B04637}" />
+    </Style>
+    <Style Selector="TextBlock.accessModeLabel.danger">
+      <Setter Property="Foreground" Value="{DynamicResource C_B04637}" />
     </Style>
 
     <Style Selector="ScrollViewer"><Setter Property="AllowAutoHide" Value="True" /></Style>
@@ -226,6 +287,25 @@
     </Style>
     <Style Selector="Button.primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource C_000000}" /><Setter Property="Foreground" Value="{DynamicResource C_FAFAF5}" />
+    </Style>
+
+    <Style Selector="Button.settingsCategory">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource C_3A3A33}" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="12,9" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+    </Style>
+    <Style Selector="Button.settingsCategory:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource C_E9E7DC}" />
+      <Setter Property="Foreground" Value="{DynamicResource C_1B1B16}" />
+    </Style>
+    <Style Selector="Button.settingsCategory.active /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource C_EDEBE0}" />
+      <Setter Property="Foreground" Value="{DynamicResource C_1B1B16}" />
     </Style>
 
     <Style Selector="Button.ghost">
@@ -290,8 +370,8 @@
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Padding" Value="0" />
-      <Setter Property="Width" Value="32" />
-      <Setter Property="Height" Value="32" />
+      <Setter Property="Width" Value="36" />
+      <Setter Property="Height" Value="36" />
       <Setter Property="CornerRadius" Value="8" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -312,8 +392,8 @@
       <Setter Property="BorderBrush" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Padding" Value="0" />
-      <Setter Property="Width" Value="30" />
-      <Setter Property="Height" Value="30" />
+      <Setter Property="Width" Value="36" />
+      <Setter Property="Height" Value="36" />
       <Setter Property="CornerRadius" Value="0" />
       <Setter Property="FocusAdorner" Value="{x:Null}" />
     </Style>
@@ -352,8 +432,8 @@
     </Style>
 
     <Style Selector="Button.caption">
-      <Setter Property="Width" Value="36" />
-      <Setter Property="Height" Value="24" />
+      <Setter Property="Width" Value="44" />
+      <Setter Property="Height" Value="28" />
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="Foreground" Value="{DynamicResource C_5A5A4E}" />
       <Setter Property="BorderThickness" Value="0" />
@@ -488,6 +568,75 @@
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="9" />
       <Setter Property="Padding" Value="5" />
+    </Style>
+
+    <Style Selector="Button.modelPicker">
+      <Setter Property="Background" Value="{DynamicResource C_FFFFFF}" />
+      <Setter Property="Foreground" Value="{DynamicResource C_1B1B16}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource C_1B1B16}" />
+      <Setter Property="BorderThickness" Value="1.5" />
+      <Setter Property="CornerRadius" Value="9" />
+      <Setter Property="Padding" Value="10,0,10,0" />
+      <Setter Property="Height" Value="42" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.modelPicker.compact">
+      <Setter Property="Height" Value="38" />
+    </Style>
+    <Style Selector="Button.modelPicker:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.modelPicker:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource C_FFFFFF}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource C_1B1B16}" />
+    </Style>
+    <Style Selector="Button.modelPicker:disabled">
+      <Setter Property="Opacity" Value="0.55" />
+      <Setter Property="Cursor" Value="Arrow" />
+    </Style>
+
+    <Style Selector="Button.modelRow">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource C_1B1B16}" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="7" />
+      <Setter Property="Padding" Value="8,6" />
+      <Setter Property="MinHeight" Value="34" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.modelRow:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource C_F0EFE7}" />
+    </Style>
+    <Style Selector="Button.modelRow.selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource C_E6F0D3}" />
+    </Style>
+    <Style Selector="Button.modelRow.selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource C_DBE9C2}" />
+    </Style>
+
+    <Style Selector="Border.modelPopup">
+      <Setter Property="Background" Value="{DynamicResource C_FFFFFF}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource C_1B1B16}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="9" />
+      <Setter Property="Padding" Value="6" />
+      <Setter Property="BoxShadow" Value="0 8 24 0 #33000000" />
+    </Style>
+    <Style Selector="TextBox.modelSearch">
+      <Setter Property="Height" Value="34" />
+      <Setter Property="MinHeight" Value="34" />
+      <Setter Property="Padding" Value="9,5" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="Background" Value="{DynamicResource C_FFFFFF}" />
+    </Style>
+    <Style Selector="TextBox.modelSearch /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="{DynamicResource C_FFFFFF}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource C_C9C6B6}" />
+    </Style>
+    <Style Selector="TextBox.modelSearch:focus /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="{DynamicResource C_FFFFFF}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource C_1B1B16}" />
     </Style>
 
     <Style Selector="ListBox.history">

@@ -36,10 +36,35 @@ internal static class DialogService
         return dialog.ShowDialog<bool>(owner);
     }
 
-    public static async Task<string?> PromptAsync(Window owner, string title, string value)
+    public static async Task<string?> ChooseAsync(Window owner, string title, string message, string primaryLabel, string secondaryLabel)
     {
         var dialog = CreateWindow(title, out var body);
-        var input = new TextBox { Text = value, MaxLength = 120 };
+        var panel = new StackPanel { Margin = new Thickness(24), Spacing = 16 };
+        panel.Children.Add(new TextBlock { Text = title, FontSize = 20, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap });
+        panel.Children.Add(new SelectableTextBlock { Text = message, TextWrapping = TextWrapping.Wrap, Foreground = ThemeManager.BrushFor("#5A5A4E") });
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 10 };
+        var secondary = new Button { Content = secondaryLabel, IsCancel = true };
+        secondary.Click += (_, _) => dialog.Close("secondary");
+        var primary = new Button { Content = primaryLabel, IsDefault = true };
+        primary.Classes.Add("primary");
+        primary.Click += (_, _) => dialog.Close("primary");
+        buttons.Children.Add(secondary);
+        buttons.Children.Add(primary);
+        panel.Children.Add(buttons);
+        body.Children.Add(panel);
+        return await dialog.ShowDialog<string?>(owner);
+    }
+
+    public static async Task<string?> PromptAsync(Window owner, string title, string value, bool multiline = false)
+    {
+        var dialog = CreateWindow(title, out var body);
+        var input = new TextBox
+        {
+            Text = value, MaxLength = multiline ? 20000 : 120,
+            AcceptsReturn = multiline, TextWrapping = multiline ? TextWrapping.Wrap : TextWrapping.NoWrap,
+            MinHeight = multiline ? 120 : 32, MaxHeight = multiline ? 240 : 120,
+            VerticalContentAlignment = multiline ? Avalonia.Layout.VerticalAlignment.Top : Avalonia.Layout.VerticalAlignment.Center
+        };
         var panel = new StackPanel { Margin = new Thickness(24), Spacing = 16 };
         panel.Children.Add(new TextBlock { Text = title, FontSize = 20, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap });
         panel.Children.Add(input);
@@ -61,7 +86,7 @@ internal static class DialogService
     /// Tworzy okno dialogowe z własnym paskiem tytułu, spójnym z resztą aplikacji.
     /// Zawartość należy dodać do zwróconego panelu.
     /// </summary>
-    private static Window CreateWindow(string title, out Panel body)
+    internal static Window CreateWindow(string title, out Panel body)
     {
         var dialog = new Window
         {
@@ -80,6 +105,7 @@ internal static class DialogService
         };
         dialog.Classes.Set("modern", ThemeManager.IsModern);
         dialog.Classes.Set("retro", !ThemeManager.IsModern);
+        dialog.Classes.Set("noir", ThemeManager.IsNoir);
 
         var host = new Panel();
         body = host;

@@ -23,3 +23,7 @@ publish/
 releases/
 Releases/
 TestResults/
+
+# Build ID lock/log (build-state.json is tracked)
+builds.log
+build-state.json.lock

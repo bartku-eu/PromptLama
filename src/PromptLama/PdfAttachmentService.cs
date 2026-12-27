@@ -72,13 +72,52 @@ internal static class PdfAttachmentService
         BinaryPrimitives.WriteInt32LittleEndian(bmp.AsSpan(34, 4), pixelBytes);
         // PDF pages may have a transparent background. OCR requires it flattened
         // onto white; dropping alpha would turn the empty areas black.
-        for (var offset = 0; offset < pixelBytes; offset += 4)
+        var gray = new byte[checked(width * height)];
+        var histogram = new int[256];
+        var pixel = 0;
+        for (var offset = 0; offset < pixelBytes; offset += 4, pixel++)
         {
             var alpha = bgraPixels[offset + 3];
-            var white = 255 * (255 - alpha);
-            for (var channel = 0; channel < 3; channel++)
-                bmp[54 + offset + channel] = (byte)((bgraPixels[offset + channel] * alpha + white + 127) / 255);
-            bmp[54 + offset + 3] = 255;
+            var blue = (bgraPixels[offset + 0] * alpha + 255 * (255 - alpha) + 127) / 255;
+            var green = (bgraPixels[offset + 1] * alpha + 255 * (255 - alpha) + 127) / 255;
+            var red = (bgraPixels[offset + 2] * alpha + 255 * (255 - alpha) + 127) / 255;
+            var luminance = (byte)((77 * red + 150 * green + 29 * blue) >> 8);
+            gray[pixel] = luminance;
+            histogram[luminance]++;
+        }
+
+        // Otsu: automatyczny próg binaryzacji poprawia czytelność skanów i pisma odręcznego.
+        var total = gray.Length;
+        long sum = 0;
+        for (var i = 0; i < 256; i++) sum += (long)i * histogram[i];
+        long sumB = 0;
+        var weightB = 0;
+        double maxBetween = 0;
+        var threshold = 160;
+        for (var i = 0; i < 256; i++)
+        {
+            weightB += histogram[i];
+            if (weightB == 0) continue;
+            var weightF = total - weightB;
+            if (weightF == 0) break;
+            sumB += (long)i * histogram[i];
+            var meanB = sumB / (double)weightB;
+            var meanF = (sum - sumB) / weightF;
+            var between = weightB * (double)weightF * (meanB - meanF) * (meanB - meanF);
+            if (between > maxBetween) { maxBetween = between; threshold = i; }
+        }
+        // Jeśli większość strony jest ciemna (jasny tekst na ciemnym tle), odwróć kolory.
+        long dark = 0;
+        for (var i = 0; i <= threshold; i++) dark += histogram[i];
+        var invert = dark > total / 2;
+
+        for (var index = 0; index < gray.Length; index++)
+        {
+            var value = gray[index] <= threshold ? 0 : 255;
+            if (invert) value = 255 - value;
+            var offset = 54 + index * 4;
+            bmp[offset] = bmp[offset + 1] = bmp[offset + 2] = (byte)value;
+            bmp[offset + 3] = 255;
         }
         return bmp;
     }

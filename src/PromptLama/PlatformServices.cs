@@ -15,4 +15,29 @@ internal static class PlatformServices
             throw new InvalidOperationException("Nieobsługiwany rodzaj linku.");
         Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
     }
+
+    public static void OpenFolder(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !Directory.Exists(path))
+            throw new DirectoryNotFoundException($"Folder nie istnieje: {path}");
+
+        if (OperatingSystem.IsLinux())
+        {
+            var info = new ProcessStartInfo("xdg-open") { UseShellExecute = false };
+            info.ArgumentList.Add(path);
+            Process.Start(info);
+            return;
+        }
+
+        if (OperatingSystem.IsMacOS())
+        {
+            var info = new ProcessStartInfo("open") { UseShellExecute = false };
+            info.ArgumentList.Add(path);
+            Process.Start(info);
+            return;
+        }
+
+        // Windows: powłoka otwiera folder w Eksploratorze plików.
+        Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+    }
 }

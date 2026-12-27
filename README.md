@@ -23,7 +23,18 @@ PromptLama to lekki klient Ollama na Windows i Linux, zbudowany w Avalonia UI. I
 - **Cztery motywy interfejsu** — RetroLama Light/Dark oraz ModernLama Light/Dark; dostępne są też warianty automatycznie dopasowujące jasność do motywu systemu.
 - **Twój nick w rozmowach** — w Ustawieniach ustawisz nazwę wyświetlaną w dymkach Twoich wiadomości zamiast „Ty”.
 - **Konfigurowalny serwer Ollama** — domyślnie `http://localhost:11434`, z możliwością ustawienia własnego schematu, hosta i portu. Ustawienia są zapisywane atomowo i wczytywane przed inicjalizacją połączenia, więc przetrwają restart aplikacji.
+- **Wiele profili serwerów i Ollama Cloud** — w Ustawieniach → Profile można włączyć wiele profili jednocześnie; formularz „Dodaj profil”/edycja wybiera typ lokalny lub chmurowy (`https://ollama.com:443`, klucz API Bearer), a pola adresu i klucza pokazują się tylko wtedy, gdy są potrzebne.
+- **Wyszukiwanie i ulubione modele** — lista modeli w czacie i Ustawieniach ma pole wyszukiwania na górze oraz etykietę profilu (modele chmurowe dodatkowo z ikoną chmurki); prawy przycisk myszy dodaje model do ulubionych (★ na początku listy).
+- **Model domyślny i historia** — Ustawienia pozwalają wybrać domyślny model nowej rozmowy (profil + model); rozmowy w historii pamiętają ostatnio używany model i profil. Ustawienia są podzielone na kategorie: Ogólne, Profile, Modele i generowanie, Rozmowa, Historia i dane, O aplikacji.
+- **Nadpisania modeli** — kompaktowy wybór modelu z wyszukiwarką, podsumowanie ustawień i zwijana lista tylko nadpisanych modeli.
 - **Renderer Markdown** z blokami kodu, kolorowaniem składni, kopiowaniem i pobieraniem.
+- **Tworzenie plików przez AI** — polecenie „utwórz plik” zwija kod w panel pliku z Pobierz/Kopiuj; „pokaż kod” pokazuje zwykły blok kodu.
+- **Tryb folderowy i narzędzia** — „Otwórz folder” daje modelowi dostęp do plików (odczyt, zapis, edycja, usuwanie) w trybie pełnym lub ograniczonym (z potwierdzeniami); Tools to trzeci przełącznik obok Web Search i Thinking.
+- **Kolejka promptów** — Ctrl+Enter podczas generowania dodaje prompt do kolejki; po zakończeniu odpowiedzi wysyła się automatycznie (w trybie ograniczonym z potwierdzeniem).
+- **RAG** — opcjonalny lokalny kontekst z wybranego folderu i załączników (przełącznik RAG nad composerem).
+- **Eksport rozmowy** — do Markdown lub PDF (PDFsharp) z menu historii rozmów.
+- **Wskaźnik generowania** — mały dymek z trzema animowanymi kropkami; kopiowanie wiadomości przez menu kontekstowe (prawy klik / długie przytrzymanie).
+- **Skalowanie okna i dotyk** — okno klamrowane do obszaru roboczego (także 150% na Surface Go 2), większe obszary trafienia.
 
 <p align="center">
   <img src="docs/screenshots/retro-light-chat.png" alt="Rozmowa w PromptLama" width="900" />

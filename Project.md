@@ -109,7 +109,7 @@ The shared baseline is defined in `Design.md`. Record only product-specific layo
 - **Visual identity/accent colour:** Limonkowy `#7CB342` na kości słoniowej/graficie (Retro) lub stonowane warianty (Modern).
 - **Density:** compact / standard
 - **Initial window size:** 1440×920 DIP.
-- **Minimum window size:** 1080×700 DIP.
+- **Minimum window size:** 900×600 DIP (okno klamrowane do obszaru roboczego ekranu, także przy skalowaniu 150%).
 - **Special DPI/scaling requirements:**
 - **Reference screenshots/mock-ups:** `docs/screenshots/retro-*`, `modern-*`.
 

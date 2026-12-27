@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Avalonia;
+using Avalonia.Collections;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -32,11 +33,25 @@ public partial class MainWindow : Window
         ".txt", ".md", ".csv", ".json", ".xml", ".yaml", ".yml", ".log", ".cs", ".py", ".js", ".ts", ".html", ".css", ".sql"
     };
 
+    private static readonly Dictionary<string, string> CapabilityColors = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["vision"] = "#3E7CB1",
+        ["thinking"] = "#C08A2E",
+        ["tools"] = "#5E8C2C",
+        ["embedding"] = "#7B61C9",
+        ["insert"] = "#2A9D8F",
+        ["audio"] = "#C2557A",
+        ["generic"] = "#7CB342"
+    };
+
     private static readonly (string Key, string GeometryKey, string Title, string Description)[] CapabilityDefinitions =
     [
-        ("vision", "IconEye", "VISION", "Model przyjmuje obrazy i może je analizować."),
-        ("thinking", "IconBulb", "THINKING", "Model obsługuje osobny tryb rozumowania."),
-        ("tools", "IconWrench", "TOOLS", "Model potrafi wywoływać narzędzia, np. wyszukiwanie w sieci.")
+        ("vision", "IconCapVision", "VISION", "Model przyjmuje obrazy i może je analizować."),
+        ("thinking", "IconCapThinking", "THINKING", "Model obsługuje osobny tryb rozumowania."),
+        ("tools", "IconCapTools", "TOOLS", "Model potrafi wywoływać narzędzia, np. wyszukiwanie w sieci."),
+        ("embedding", "IconCapEmbedding", "EMBEDDING", "Model generuje embeddingi (np. wyszukiwanie semantyczne / RAG)."),
+        ("insert", "IconCapInsert", "INSERT", "Model wspiera uzupełnianie / wstawianie tekstu."),
+        ("audio", "IconCapAudio", "AUDIO", "Model obsługuje dźwięk lub mowę.")
     ];
 
     private const long MaxAttachmentSizeBytes = 20 * 1024 * 1024;
@@ -52,14 +67,24 @@ public partial class MainWindow : Window
         Timeout = TimeSpan.FromMinutes(10)
     };
 
-    private readonly OllamaClient _ollama = new(SharedHttpClient);
     private readonly List<ChatMessage> _conversation = [];
     private readonly List<ChatSession> _chats = [];
     private readonly List<SelectedAttachment> _attachments = [];
+    private readonly Dictionary<Guid, List<QueuedPrompt>> _queuedPrompts = [];
+    private bool _queuePaused;
+    private bool _queueExpanded = true;
+    private bool _updatingFolderUi;
+    private bool _loadingGenerationUi;
+    private readonly DispatcherTimer _historyHoldTimer = new() { Interval = TimeSpan.FromMilliseconds(600) };
+    private ListBoxItem? _historyHoldItem;
+    private ChatSession? _historyHoldChat;
+    private bool _historyHoldTriggered;
+    private readonly List<ModelChoice> _availableModels = [];
+    private readonly Dictionary<Guid, ProfileRuntime> _profileRuntimes = [];
     private readonly Dictionary<string, HashSet<string>> _capabilitiesByModel = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _loadedModelDetails = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _unsupportedThinkingModels = new(StringComparer.OrdinalIgnoreCase);
-    private string? _loadedEndpoint;
+    private readonly Dictionary<string, int> _contextLengths = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<Guid, CancellationTokenSource> _generationCancellations = [];
     private readonly SemaphoreSlim _historySaveLock = new(1, 1);
     private readonly Dictionary<Guid, ChatStreamUpdate> _streamingResponses = [];
@@ -68,10 +93,16 @@ public partial class MainWindow : Window
     private bool _isLoadingModels;
     private bool _isBusy => _generationCancellations.ContainsKey(_activeChat.Id);
     private bool _isPrivateMode;
-    private bool _updatingPrivateToggle;
-    private bool _isTranscriptSelectionMode;
+    private readonly DispatcherTimer _newChatHoldTimer = new() { Interval = TimeSpan.FromMilliseconds(650) };
+    private bool _newChatHolding;
+    private bool _newChatLongPressTriggered;
     private bool _changingChatSelection;
     private ChatSession _activeChat = new();
+    private string? _overrideSelectedKey;
+    private bool _overridesExpanded;
+    private Guid? _editingProfileId;
+    private string _activeSettingsCategory = "general";
+    private static readonly string[] SettingsCategories = ["general", "profiles", "models", "conversation", "history", "about"];
     private string HistoryFilePath => PlatformServices.HistoryFilePath;
 
     public MainWindow()
@@ -88,19 +119,86 @@ public partial class MainWindow : Window
 
         SetDisplayedBuildVersion();
         ThemePicker.SelectionChanged += ThemePicker_SelectionChanged;
+        ShowMessageTimeCheck.Click += (_, _) => ApplyMessageDisplayOptions();
+        ShowMessageStatsCheck.Click += (_, _) => ApplyMessageDisplayOptions();
+        ShowMessageStatsTooltipCheck.Click += (_, _) => ApplyMessageDisplayOptions();
         ThemeManager.ThemeChanged += ThemeManager_ThemeChanged;
-        DefaultModeToggle.IsCheckedChanged += DefaultModeToggle_Changed;
-        PrivateModeToggle.IsCheckedChanged += PrivateMode_Changed;
-        HostInput.TextChanged += EndpointInput_Changed;
-        PortInput.TextChanged += EndpointInput_Changed;
+        ProfileTypePicker.SelectionChanged += (_, _) => UpdateProfileFormVisibility();
+        ProfileDefaultToggle.IsCheckedChanged += (_, _) => UpdateProfileFormVisibility();
+        ProfileShowApiKeyCheck.Click += (_, _) =>
+        {
+            ProfileApiKeyInput.PasswordChar = ProfileShowApiKeyCheck.IsChecked == true ? '\0' : '●';
+        };
+        ModelPicker.SelectedChanged += ModelPicker_SelectedChanged;
+        ModelPicker.FavoritesChanged += ModelPicker_FavoritesChanged;
+        DefaultModelPicker.SelectedChanged += DefaultModelPicker_SelectedChanged;
+        DefaultModelPicker.FavoritesChanged += ModelPicker_FavoritesChanged;
+        OverrideModelPicker.SelectedChanged += OverrideModelPicker_SelectedChanged;
+        OverrideModelPicker.FavoritesChanged += ModelPicker_FavoritesChanged;
+        ChatHistoryList.AddHandler(PointerPressedEvent, ChatHistoryList_PointerPressed, RoutingStrategies.Tunnel);
+        ChatHistoryList.AddHandler(PointerReleasedEvent, (_, _) => CancelHistoryHold(), RoutingStrategies.Tunnel);
+        ChatHistoryList.AddHandler(PointerCaptureLostEvent, (_, _) => CancelHistoryHold(), RoutingStrategies.Tunnel);
+        _historyHoldTimer.Tick += (_, _) =>
+        {
+            _historyHoldTimer.Stop();
+            if (_historyHoldItem is null || _historyHoldChat is null) return;
+            _historyHoldTriggered = true;
+            var chat = _historyHoldChat;
+            var item = _historyHoldItem;
+            CancelHistoryHold();
+            OpenChatHistoryMenu(chat, item);
+        };
+        ToolsToggle.IsCheckedChanged += (_, _) => OnToolsToggleChanged();
+        AccessModeToggle.IsCheckedChanged += (_, _) => OnAccessModeToggleChanged();
+        RagToggle.IsCheckedChanged += (_, _) => OnRagToggleChanged();
         HistoryPathLabel.Text = HistoryFilePath;
         Opened += MainWindow_Loaded;
         MessageInput.AddHandler(KeyDownEvent, MessageInput_PreviewKeyDown, RoutingStrategies.Tunnel);
-        AddHandler(KeyDownEvent, Window_PreviewKeyDown, RoutingStrategies.Tunnel);
         DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DragOverEvent, Window_PreviewDragOver);
         AddHandler(DragDrop.DropEvent, Window_PreviewDrop);
-        UpdateConnectionMode();
+        NewChatButton.AddHandler(PointerPressedEvent, NewChatButton_PointerPressed, RoutingStrategies.Tunnel);
+        NewChatButton.AddHandler(PointerReleasedEvent, NewChatButton_PointerReleased, RoutingStrategies.Tunnel);
+        NewChatButton.AddHandler(PointerCaptureLostEvent, (_, _) => CancelNewChatHold(), RoutingStrategies.Tunnel);
+        NewChatButton.AddHandler(PointerMovedEvent, (_, e) =>
+        {
+            if (_newChatHolding && e.GetCurrentPoint(NewChatButton).Properties.PointerUpdateKind != PointerUpdateKind.Other)
+                CancelNewChatHold();
+        }, RoutingStrategies.Tunnel);
+        _newChatHoldTimer.Tick += (_, _) =>
+        {
+            _newChatHoldTimer.Stop();
+            if (!_newChatHolding) return;
+            _newChatHolding = false;
+            _newChatLongPressTriggered = true;
+            StartPrivateChat();
+        };
+        ShowSettingsCategory(_activeSettingsCategory);
+        RefreshProfilesUi();
+        UpdateContextRing();
+    }
+
+    private void NewChatButton_PointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        var point = e.GetCurrentPoint(NewChatButton);
+        if (!point.Properties.IsLeftButtonPressed && e.Pointer.Type == PointerType.Mouse) return;
+        _newChatLongPressTriggered = false;
+        _newChatHolding = true;
+        _newChatHoldTimer.Stop();
+        _newChatHoldTimer.Start();
+    }
+
+    private void NewChatButton_PointerReleased(object? sender, PointerReleasedEventArgs e) => CancelNewChatHold();
+
+    private void CancelNewChatHold()
+    {
+        _newChatHolding = false;
+        _newChatHoldTimer.Stop();
+    }
+
+    private void StartPrivateChat()
+    {
+        StartNewChatCore(true);
     }
 
     protected override void OnClosed(EventArgs e)
@@ -143,6 +241,9 @@ public partial class MainWindow : Window
         ChatView.IsVisible = false;
         SettingsView.IsVisible = true;
         HideSettingsStatus();
+        ShowSettingsCategory(_activeSettingsCategory);
+        RefreshProfilesUi();
+        RefreshModelOverridesUi();
     }
 
     private void SetDisplayedBuildVersion()
@@ -150,35 +251,18 @@ public partial class MainWindow : Window
         var version = Assembly.GetExecutingAssembly()
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
             ?? Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "wersja nieznana";
-        var parts = version.Split('+', 2);
-        AppVersionText.Text = parts.Length == 2
-            ? $"PromptLama {parts[0]} · kompilacja {parts[1]}"
+        const string marker = " Build ";
+        var markerIndex = version.IndexOf(marker, StringComparison.Ordinal);
+        AppVersionText.Text = markerIndex > 0
+            ? $"{version[..markerIndex]} · Build {version[(markerIndex + marker.Length)..]}"
             : $"PromptLama {version}";
     }
 
-    private async void BackToChat_Click(object? sender, RoutedEventArgs e)
+    private void BackToChat_Click(object? sender, RoutedEventArgs e)
     {
         SettingsView.IsVisible = false;
         ChatView.IsVisible = true;
-
-        // Dymki odświeżamy po powrocie, bo zapis ustawień mógł zmienić nick przy ukrytym czacie.
-        if (_conversation.Count > 0)
-        {
-            RenderChatMessages(_activeChat);
-        }
-
-        try
-        {
-            var endpoint = GetBaseAddress().AbsoluteUri;
-            if (!string.Equals(endpoint, _loadedEndpoint, StringComparison.OrdinalIgnoreCase))
-            {
-                await RefreshModelsAsync();
-            }
-        }
-        catch (Exception exception)
-        {
-            ShowConnectionError(exception);
-        }
+        if (_conversation.Count > 0) RenderChatMessages(_activeChat);
     }
 
     // ----- Ustawienia -----
@@ -189,11 +273,829 @@ public partial class MainWindow : Window
         ThemePicker.SelectedItem = ThemePicker.Items
             .OfType<ComboBoxItem>()
             .FirstOrDefault(item => string.Equals(item.Content?.ToString(), selectedTheme, StringComparison.Ordinal));
-        DefaultModeToggle.IsChecked = _settings.UseDefaultServer;
-        SchemePicker.SelectedIndex = string.Equals(_settings.NormalizedScheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) ? 1 : 0;
-        HostInput.Text = _settings.NormalizedHost;
-        PortInput.Text = _settings.NormalizedPort.ToString(CultureInfo.InvariantCulture);
         NicknameInput.Text = _settings.NormalizedNickname;
+        ShowMessageTimeCheck.IsChecked = _settings.ShowMessageTime;
+        ShowMessageStatsCheck.IsChecked = _settings.ShowMessageStats;
+        ShowMessageStatsTooltipCheck.IsChecked = _settings.ShowMessageStatsTooltip;
+        ShowSettingsCategory(_activeSettingsCategory);
+        RefreshProfilesUi();
+        LoadGenerationControls();
+    }
+
+    private void SettingsCategory_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string category }) ShowSettingsCategory(category);
+    }
+
+    private void ShowSettingsCategory(string category)
+    {
+        if (!SettingsCategories.Contains(category, StringComparer.OrdinalIgnoreCase)) category = "general";
+        _activeSettingsCategory = category.ToLowerInvariant();
+        GeneralPanel.IsVisible = _activeSettingsCategory == "general";
+        ProfilesPanel.IsVisible = _activeSettingsCategory == "profiles";
+        ModelsPanel.IsVisible = _activeSettingsCategory == "models";
+        ConversationPanel.IsVisible = _activeSettingsCategory == "conversation";
+        HistoryPanel.IsVisible = _activeSettingsCategory == "history";
+        AboutPanel.IsVisible = _activeSettingsCategory == "about";
+        foreach (var (button, key) in new[]
+                 {
+                     (CategoryGeneralButton, "general"), (CategoryProfilesButton, "profiles"),
+                     (CategoryModelsButton, "models"), (CategoryConversationButton, "conversation"),
+                     (CategoryHistoryButton, "history"), (CategoryAboutButton, "about")
+                 })
+        {
+            button.Classes.Set("active", key == _activeSettingsCategory);
+        }
+    }
+
+    private sealed class ProfileRuntime
+    {
+        public bool? Reachable { get; set; }
+        public int ModelCount { get; set; }
+        public string Status { get; set; } = string.Empty;
+    }
+
+    private ProfileRuntime RuntimeFor(Guid profileId)
+    {
+        if (!_profileRuntimes.TryGetValue(profileId, out var runtime))
+        {
+            runtime = new ProfileRuntime();
+            _profileRuntimes[profileId] = runtime;
+        }
+        return runtime;
+    }
+
+    private static OllamaClient ClientFor(OllamaProfile profile) => new(SharedHttpClient)
+    {
+        ApiKey = profile.IsCloud ? profile.ApiKey : string.Empty
+    };
+
+    private static Uri GetBaseAddressFor(OllamaProfile profile)
+    {
+        if (profile.IsCloud) return new UriBuilder(Uri.UriSchemeHttps, "ollama.com", 443).Uri;
+        if (profile.UseDefaultServer)
+            return new UriBuilder(AppSettings.DefaultScheme, AppSettings.DefaultHost, AppSettings.DefaultPort).Uri;
+
+        var host = (profile.Host ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(host)) throw new InvalidOperationException("Wpisz adres IP lub nazwę hosta Ollama.");
+        var port = profile.Port is >= 1 and <= 65535 ? profile.Port : AppSettings.DefaultPort;
+        if (host.Contains("://", StringComparison.Ordinal))
+        {
+            if (!Uri.TryCreate(host, UriKind.Absolute, out var supplied) ||
+                (supplied.Scheme != Uri.UriSchemeHttp && supplied.Scheme != Uri.UriSchemeHttps))
+                throw new InvalidOperationException("Wpisz poprawny adres serwera HTTP lub HTTPS.");
+            return new UriBuilder(supplied.Scheme, supplied.Host, port).Uri;
+        }
+        var scheme = string.Equals(profile.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) ? Uri.UriSchemeHttps : Uri.UriSchemeHttp;
+        try { return new UriBuilder(scheme, host, port).Uri; }
+        catch (UriFormatException exception) { throw new InvalidOperationException("Wpisz poprawny adres IP lub nazwę hosta.", exception); }
+    }
+
+    private static string FormatProfileAddress(OllamaProfile profile)
+    {
+        if (profile.IsCloud) return "https://ollama.com:443";
+        try { return GetBaseAddressFor(profile).AbsoluteUri.TrimEnd('/'); }
+        catch { return $"{profile.Scheme}://{profile.Host}:{profile.Port}"; }
+    }
+
+    private static bool TryParseProfileAddress(string? text, out string scheme, out string host, out int port, out string error)
+    {
+        scheme = Uri.UriSchemeHttp;
+        host = string.Empty;
+        port = AppSettings.DefaultPort;
+        error = string.Empty;
+        var value = (text ?? string.Empty).Trim();
+        if (value.Length == 0)
+        {
+            error = "Wpisz adres API, np. http://192.168.1.10:11434.";
+            return false;
+        }
+        if (!value.Contains("://", StringComparison.Ordinal)) value = "http://" + value;
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) ||
+            string.IsNullOrWhiteSpace(uri.Host))
+        {
+            error = "Adres API musi być poprawnym adresem HTTP lub HTTPS.";
+            return false;
+        }
+        scheme = uri.Scheme;
+        host = uri.Host;
+        port = uri.IsDefaultPort ? (uri.Scheme == Uri.UriSchemeHttps ? 443 : 80) : uri.Port;
+        if (port is < 1 or > 65535)
+        {
+            error = "Port musi być liczbą od 1 do 65535.";
+            return false;
+        }
+        return true;
+    }
+
+    private static Border CreateProfileBadge(string text, bool accent)
+    {
+        return new Border
+        {
+            Background = ThemeManager.BrushFor(accent ? "#E6F0D3" : "#EDEBE0"),
+            CornerRadius = new CornerRadius(6),
+            Padding = new Thickness(6, 2),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = new TextBlock
+            {
+                Text = text, FontSize = 10.5, FontWeight = FontWeight.SemiBold,
+                Foreground = ThemeManager.BrushFor(accent ? "#5E8C2C" : "#5A5A4E")
+            }
+        };
+    }
+
+    private void RefreshProfilesUi()
+    {
+        if (ProfileListPanel is null) return;
+        ProfileListPanel.Children.Clear();
+        foreach (var profile in _settings.Profiles)
+            ProfileListPanel.Children.Add(CreateProfileCard(profile));
+    }
+
+    private Border CreateProfileCard(OllamaProfile profile)
+    {
+        var runtime = RuntimeFor(profile.Id);
+        var runtimeExisted = _profileRuntimes.ContainsKey(profile.Id);
+        var dotColor = runtime.Reachable switch { true => "#5E8C2C", false => "#B04637", _ => "#B3B1A2" };
+
+        var card = new Border { Padding = new Thickness(12), };
+        card.Classes.Add("card");
+        if (profile.IsEnabled)
+        {
+            card.BorderBrush = ThemeManager.BrushFor("#CBE59B");
+        }
+
+        var layout = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        var left = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
+
+        var titleRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7, VerticalAlignment = VerticalAlignment.Center };
+        titleRow.Children.Add(new Border
+        {
+            Width = 8, Height = 8, CornerRadius = new CornerRadius(4),
+            Background = ThemeManager.BrushFor(dotColor), VerticalAlignment = VerticalAlignment.Center
+        });
+        titleRow.Children.Add(new TextBlock
+        {
+            Text = string.IsNullOrWhiteSpace(profile.Name) ? "Profil" : profile.Name,
+            FontSize = 14, FontWeight = FontWeight.Bold, Foreground = ThemeManager.BrushFor("#1B1B16"),
+            VerticalAlignment = VerticalAlignment.Center
+        });
+        titleRow.Children.Add(CreateProfileBadge(profile.IsCloud ? "Chmura" : "Lokalny", false));
+        if (profile.IsEnabled) titleRow.Children.Add(CreateProfileBadge("włączony", true));
+        left.Children.Add(titleRow);
+
+        left.Children.Add(new TextBlock
+        {
+            Text = FormatProfileAddress(profile), FontSize = 12, Foreground = ThemeManager.BrushFor("#5A5A4E"),
+            Margin = new Thickness(15, 0, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis
+        });
+        if (runtimeExisted && !string.IsNullOrWhiteSpace(runtime.Status))
+        {
+            left.Children.Add(new TextBlock
+            {
+                Text = runtime.Status, FontSize = 11,
+                Foreground = ThemeManager.BrushFor(runtime.Reachable == true ? "#5E8C2C" : runtime.Reachable == false ? "#B04637" : "#7A7A6E"),
+                Margin = new Thickness(15, 0, 0, 0), TextWrapping = TextWrapping.Wrap
+            });
+        }
+        layout.Children.Add(left);
+
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
+        var test = new Button { Content = "Testuj", FontSize = 11, Padding = new Thickness(8, 4), VerticalAlignment = VerticalAlignment.Center };
+        test.Classes.Add("ghost");
+        test.Click += async (_, _) => await TestProfileFromCardAsync(profile);
+        actions.Children.Add(test);
+
+        var toggle = new ToggleSwitch { IsChecked = profile.IsEnabled, VerticalAlignment = VerticalAlignment.Center };
+        toggle.Classes.Add("option");
+        toggle.IsCheckedChanged += async (_, _) => await ToggleProfileEnabledAsync(profile, toggle);
+        actions.Children.Add(toggle);
+
+        var edit = new Button { Content = new Avalonia.Controls.Shapes.Path
+        {
+            Width = 14, Height = 14, Stretch = Stretch.Uniform, Stroke = ThemeManager.BrushFor("#5A5A4E"),
+            StrokeThickness = 1.7, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round,
+            Data = TryGetGeometry("IconCapInsert")
+        }, Padding = new Thickness(5), Background = Brushes.Transparent, BorderThickness = new Thickness(0) };
+        edit.Classes.Add("composerAction");
+        ToolTip.SetTip(edit, "Edytuj profil");
+        edit.Click += (_, _) => OpenEditProfile(profile);
+        actions.Children.Add(edit);
+
+        var remove = new Button { Content = new Avalonia.Controls.Shapes.Path
+        {
+            Width = 12, Height = 12, Stretch = Stretch.Uniform, Stroke = ThemeManager.BrushFor("#B04637"),
+            StrokeThickness = 1.8, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round,
+            Data = TryGetGeometry("IconClose")
+        }, Padding = new Thickness(5), Background = Brushes.Transparent, BorderThickness = new Thickness(0) };
+        remove.Classes.Add("composerAction");
+        ToolTip.SetTip(remove, "Usuń profil");
+        remove.Click += async (_, _) => await DeleteProfileAsync(profile);
+        actions.Children.Add(remove);
+
+        Grid.SetColumn(actions, 1);
+        layout.Children.Add(actions);
+        card.Child = layout;
+        return card;
+    }
+
+    private async Task ToggleProfileEnabledAsync(OllamaProfile profile, ToggleSwitch toggle)
+    {
+        var enabled = toggle.IsChecked == true;
+        if (enabled == profile.IsEnabled) return;
+        if (!enabled && _settings.Profiles.Count(item => item.IsEnabled) <= 1)
+        {
+            toggle.IsChecked = true;
+            ShowSettingsStatus("Co najmniej jeden profil musi być włączony.", true);
+            return;
+        }
+        profile.Enabled = enabled;
+        try { SettingsStore.Save(_settings.Clone()); } catch { }
+        ShowSettingsStatus(enabled ? $"Profil „{profile.Name}” włączony." : $"Profil „{profile.Name}” wyłączony.", false);
+        RefreshProfilesUi();
+        RefreshModelOverridesUi();
+        await RefreshModelsAsync();
+    }
+
+    private async Task<(bool Ok, string Message)> TestProfileConfigurationAsync(OllamaProfile profile)
+    {
+        try
+        {
+            var models = await ClientFor(profile).GetModelsAsync(GetBaseAddressFor(profile));
+            return (true, models.Count == 0 ? "Połączono — brak modeli." : $"Połączono · modele: {models.Count}.");
+        }
+        catch (Exception exception)
+        {
+            var text = profile.IsCloud ? DescribeOllamaError(exception) : exception.Message;
+            return (false, $"Błąd połączenia: {text}");
+        }
+    }
+
+    private async Task TestProfileFromCardAsync(OllamaProfile profile)
+    {
+        var runtime = RuntimeFor(profile.Id);
+        runtime.Status = "Testowanie…";
+        runtime.Reachable = null;
+        RefreshProfilesUi();
+        var result = await TestProfileConfigurationAsync(profile);
+        runtime.Reachable = result.Ok;
+        runtime.Status = result.Message;
+        RefreshProfilesUi();
+        ShowSettingsStatus($"{profile.Name}: {result.Message}", !result.Ok);
+    }
+
+    private void UpdateProfileFormVisibility()
+    {
+        if (ProfileLocalPanel is null) return;
+        var isCloud = ProfileTypePicker.SelectedIndex == 1;
+        ProfileLocalPanel.IsVisible = !isCloud;
+        ProfileCloudPanel.IsVisible = isCloud;
+        ProfileAddressRow.IsVisible = !isCloud && ProfileDefaultToggle.IsChecked != true;
+        var editing = _editingProfileId is Guid id ? _settings.FindProfile(id) : null;
+        var hasSavedKey = editing?.IsCloud == true && !string.IsNullOrWhiteSpace(editing.ApiKey);
+        ProfileApiKeyInput.PlaceholderText = hasSavedKey
+            ? "Pozostaw puste, aby zachować zapisany klucz"
+            : "Klucz z ollama.com/settings/keys";
+        ProfileApiKeyHint.Text = hasSavedKey
+            ? "Zapisany klucz zostanie zachowany, jeśli pole pozostanie puste."
+            : "Klucz jest opcjonalny — możesz dodać go później.";
+        ProfileFormHint.Text = isCloud
+            ? "Profil chmurowy korzysta z https://ollama.com:443 — prompty i odpowiedzi są przetwarzane w chmurze Ollama."
+            : "Wybierz typ profilu, sprawdź adres i zapisz.";
+    }
+
+    private void OpenProfileForm(Guid? editingProfileId)
+    {
+        _editingProfileId = editingProfileId;
+        var profile = editingProfileId is Guid id ? _settings.FindProfile(id) : null;
+        ProfileFormTitle.Text = profile is null ? "Dodaj profil" : "Edytuj profil";
+        ProfileNameInput.Text = profile?.Name ?? string.Empty;
+        ProfileTypePicker.SelectedIndex = profile?.IsCloud == true ? 1 : 0;
+        ProfileDefaultToggle.IsChecked = profile is null || (!profile.IsCloud && profile.UseDefaultServer);
+        ProfileAddressInput.Text = profile is null ? "http://localhost:11434" : FormatProfileAddress(profile);
+        ProfileApiKeyInput.Text = string.Empty;
+        ProfileShowApiKeyCheck.IsChecked = false;
+        ProfileApiKeyInput.PasswordChar = '●';
+        ProfileFormStatusText.IsVisible = false;
+        ProfileFormPanel.IsVisible = true;
+        UpdateProfileFormVisibility();
+        ProfileNameInput.Focus();
+        ProfileFormPanel.BringIntoView();
+    }
+
+    private void AddProfile_Click(object? sender, RoutedEventArgs e) => OpenProfileForm(null);
+
+    private void OpenEditProfile(OllamaProfile profile) => OpenProfileForm(profile.Id);
+
+    private void ProfileCancel_Click(object? sender, RoutedEventArgs e)
+    {
+        _editingProfileId = null;
+        ProfileFormPanel.IsVisible = false;
+        ProfileFormStatusText.IsVisible = false;
+    }
+
+    private bool TryBuildProfileFromForm(out OllamaProfile profile, out string error)
+    {
+        profile = _editingProfileId is Guid id ? _settings.FindProfile(id)?.Clone() ?? new OllamaProfile() : new OllamaProfile();
+        error = string.Empty;
+        var name = (ProfileNameInput.Text ?? string.Empty).Trim();
+        if (name.Length == 0)
+        {
+            error = "Podaj nazwę profilu.";
+            return false;
+        }
+        var isCloud = ProfileTypePicker.SelectedIndex == 1;
+        profile.Name = name;
+        profile.Enabled ??= true;
+        if (isCloud)
+        {
+            var typedKey = (ProfileApiKeyInput.Text ?? string.Empty).Trim();
+            var keepExistingKey = _editingProfileId is not null && profile.IsCloud && typedKey.Length == 0;
+            profile.IsCloud = true;
+            profile.UseDefaultServer = false;
+            profile.Scheme = Uri.UriSchemeHttps;
+            profile.Host = "ollama.com";
+            profile.Port = 443;
+            profile.ApiKey = keepExistingKey ? profile.ApiKey : typedKey;
+            return true;
+        }
+
+        profile.IsCloud = false;
+        profile.ApiKey = string.Empty;
+        profile.UseDefaultServer = ProfileDefaultToggle.IsChecked == true;
+        if (profile.UseDefaultServer)
+        {
+            profile.Scheme = AppSettings.DefaultScheme;
+            profile.Host = AppSettings.DefaultHost;
+            profile.Port = AppSettings.DefaultPort;
+            return true;
+        }
+        if (!TryParseProfileAddress(ProfileAddressInput.Text, out var scheme, out var host, out var port, out error)) return false;
+        profile.Scheme = scheme;
+        profile.Host = host;
+        profile.Port = port;
+        return true;
+    }
+
+    private void ProfileSave_Click(object? sender, RoutedEventArgs e)
+    {
+        if (!TryBuildProfileFromForm(out var profile, out var error))
+        {
+            ShowProfileFormStatus(error, true);
+            return;
+        }
+        var isNew = _editingProfileId is null;
+        if (isNew)
+        {
+            profile.Id = Guid.NewGuid();
+            profile.Enabled = true;
+            _settings.Profiles.Add(profile);
+            if (_settings.ActiveProfileId is null) _settings.ActiveProfileId = profile.Id;
+        }
+        else
+        {
+            var index = _settings.Profiles.FindIndex(item => item.Id == profile.Id);
+            if (index >= 0) _settings.Profiles[index] = profile;
+        }
+        try { SettingsStore.Save(_settings.Clone()); } catch (Exception exception) { ShowProfileFormStatus($"Nie udało się zapisać: {exception.Message}", true); return; }
+        _editingProfileId = null;
+        ProfileFormPanel.IsVisible = false;
+        ProfileFormStatusText.IsVisible = false;
+        ShowSettingsStatus(isNew ? $"Dodano profil „{profile.Name}”." : $"Zapisano profil „{profile.Name}”.", false);
+        RefreshProfilesUi();
+        RefreshModelOverridesUi();
+        _ = RefreshModelsAsync();
+    }
+
+    private async void ProfileTest_Click(object? sender, RoutedEventArgs e)
+    {
+        if (!TryBuildProfileFromForm(out var profile, out var error))
+        {
+            ShowProfileFormStatus(error, true);
+            return;
+        }
+        ProfileTestButton.IsEnabled = false;
+        ShowProfileFormStatus("Testowanie połączenia…", false);
+        try
+        {
+            var result = await TestProfileConfigurationAsync(profile);
+            ShowProfileFormStatus(result.Message, !result.Ok);
+        }
+        finally
+        {
+            ProfileTestButton.IsEnabled = true;
+        }
+    }
+
+    private void ShowProfileFormStatus(string message, bool isError)
+    {
+        ProfileFormStatusText.Text = message;
+        ProfileFormStatusText.Foreground = ThemeManager.BrushFor(isError ? "#A8402F" : "#5E8C2C");
+        ProfileFormStatusText.IsVisible = true;
+    }
+
+    private async Task DeleteProfileAsync(OllamaProfile profile)
+    {
+        if (_settings.Profiles.Count <= 1)
+        {
+            await DialogService.ShowAsync(this, "Nie można usunąć jedynego profilu.", "Profile");
+            return;
+        }
+        if (!await DialogService.ConfirmAsync(this, $"Usunąć profil „{profile.Name}”?", "Usuń profil")) return;
+        _settings.Profiles.RemoveAll(item => item.Id == profile.Id);
+        _profileRuntimes.Remove(profile.Id);
+        if (_editingProfileId == profile.Id)
+        {
+            _editingProfileId = null;
+            ProfileFormPanel.IsVisible = false;
+        }
+        if (!_settings.Profiles.Any(item => item.IsEnabled)) _settings.Profiles[0].Enabled = true;
+        if (_settings.DefaultModelProfileId == profile.Id)
+        {
+            _settings.DefaultModelProfileId = null;
+            _settings.DefaultModel = string.Empty;
+        }
+        if (_settings.ActiveProfileId == profile.Id) _settings.ActiveProfileId = _settings.Profiles[0].Id;
+        try { SettingsStore.Save(_settings.Clone()); } catch { }
+        ShowSettingsStatus($"Usunięto profil „{profile.Name}”.", false);
+        RefreshProfilesUi();
+        RefreshModelOverridesUi();
+        await RefreshModelsAsync();
+    }
+
+    private static readonly int?[] DefaultNumCtxValues = [null, 4096, 8192, 16384, 32768, 65536, 131072];
+
+    private void LoadGenerationControls()
+    {
+        _loadingGenerationUi = true;
+        var def = _settings.GenerationDefaults;
+        var index = Array.FindIndex(DefaultNumCtxValues, value => value == def.NumCtx);
+        DefaultNumCtxPicker.SelectedIndex = index >= 0 ? index : 0;
+        DefaultTemperatureBox.Text = def.Temperature?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+        DefaultTopPBox.Text = def.TopP?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+        DefaultTopKBox.Text = def.TopK?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+        DefaultSeedBox.Text = def.Seed?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+        _loadingGenerationUi = false;
+        RefreshModelOverridesUi();
+    }
+
+    private static bool TryParseOptionalDouble(string? text, out double? value)
+    {
+        value = null;
+        if (string.IsNullOrWhiteSpace(text)) return true;
+        if (double.TryParse(text.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed)) { value = parsed; return true; }
+        return false;
+    }
+
+    private static bool TryParseOptionalInt(string? text, out int? value)
+    {
+        value = null;
+        if (string.IsNullOrWhiteSpace(text)) return true;
+        if (int.TryParse(text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)) { value = parsed; return true; }
+        return false;
+    }
+
+    private void SaveGenerationDefaults_Click(object? sender, RoutedEventArgs e)
+    {
+        if (!TryParseOptionalDouble(DefaultTemperatureBox.Text, out var temperature) ||
+            !TryParseOptionalDouble(DefaultTopPBox.Text, out var topP) ||
+            !TryParseOptionalInt(DefaultTopKBox.Text, out var topK) ||
+            !TryParseOptionalInt(DefaultSeedBox.Text, out var seed))
+        {
+            ShowSettingsStatus("Nieprawidłowe wartości domyślne generowania.", true);
+            return;
+        }
+        var numCtx = DefaultNumCtxPicker.SelectedIndex >= 0 && DefaultNumCtxPicker.SelectedIndex < DefaultNumCtxValues.Length
+            ? DefaultNumCtxValues[DefaultNumCtxPicker.SelectedIndex] : null;
+        _settings.GenerationDefaults = new GenerationOptions
+        {
+            NumCtx = numCtx, Temperature = temperature, TopP = topP, TopK = topK, Seed = seed
+        };
+        try
+        {
+            SettingsStore.Save(_settings.Clone());
+            ShowSettingsStatus("Domyślne ustawienia modeli zapisane.", false);
+        }
+        catch (Exception exception) { ShowSettingsStatus($"Nie udało się zapisać: {exception.Message}", true); }
+        RefreshModelOverridesUi();
+        UpdateContextRing();
+    }
+
+    private static string DescribeOptions(GenerationOptions options)
+    {
+        var parts = new List<string>();
+        if (options.NumCtx is { } ctx) parts.Add($"Kontekst {ctx}");
+        if (options.Temperature is { } temp) parts.Add($"Temp {temp.ToString("0.##", CultureInfo.InvariantCulture)}");
+        if (options.TopP is { } topP) parts.Add($"top_p {topP.ToString("0.##", CultureInfo.InvariantCulture)}");
+        if (options.TopK is { } topK) parts.Add($"top_k {topK}");
+        if (options.Seed is { } seed) parts.Add($"seed {seed}");
+        if (options.RepeatPenalty is { } repeat) parts.Add($"rep {repeat.ToString("0.##", CultureInfo.InvariantCulture)}");
+        if (options.NumPredict is { } predict) parts.Add($"max {predict}");
+        return parts.Count == 0 ? "Auto (Ollama)" : string.Join(" · ", parts);
+    }
+
+    private static string ModelKeyFor(Guid profileId, string model) => $"{profileId:N}|{model.Trim()}";
+
+    private static bool TrySplitModelKey(string key, out Guid profileId, out string model)
+    {
+        profileId = Guid.Empty;
+        model = string.Empty;
+        var separator = key.IndexOf('|');
+        if (separator <= 0 || separator >= key.Length - 1) return false;
+        if (!Guid.TryParseExact(key[..separator], "N", out profileId)) return false;
+        model = key[(separator + 1)..].Trim();
+        return model.Length > 0;
+    }
+
+    private HashSet<string> BuildFavoriteKeys()
+    {
+        var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var profile in _settings.Profiles)
+            foreach (var favorite in profile.FavoriteModels)
+                if (!string.IsNullOrWhiteSpace(favorite)) keys.Add(ModelKeyFor(profile.Id, favorite));
+        return keys;
+    }
+
+    private ModelChoice? FindAvailableChoice(string? key)
+    {
+        if (string.IsNullOrWhiteSpace(key)) return null;
+        return _availableModels.FirstOrDefault(choice => string.Equals(choice.Key, key, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private string DefaultModelKey()
+    {
+        if (_settings.DefaultModelProfileId is not Guid profileId || string.IsNullOrWhiteSpace(_settings.DefaultModel))
+            return string.Empty;
+        return ModelKeyFor(profileId, _settings.DefaultModel);
+    }
+
+    private string DefaultModelUnavailableLabel()
+    {
+        if (_settings.DefaultModelProfileId is not Guid profileId || string.IsNullOrWhiteSpace(_settings.DefaultModel))
+            return string.Empty;
+        var profile = _settings.FindProfile(profileId);
+        return $"{_settings.DefaultModel} — {profile?.Name ?? "profil"} (niedostępny)";
+    }
+
+    private ModelChoice? ResolveDefaultChoice()
+    {
+        if (_availableModels.Count == 0) return null;
+        var defaultKey = DefaultModelKey();
+        if (defaultKey.Length > 0)
+        {
+            var saved = FindAvailableChoice(defaultKey);
+            if (saved is not null) return saved;
+        }
+        var favorites = BuildFavoriteKeys();
+        var favorite = _availableModels.FirstOrDefault(choice => favorites.Contains(choice.Key));
+        return favorite ?? _availableModels[0];
+    }
+
+    private ModelChoice? ResolvePreferredChoice(ChatSession chat)
+    {
+        if (_availableModels.Count == 0) return null;
+        if (!string.IsNullOrWhiteSpace(chat.LastModel))
+        {
+            if (chat.LastProfileId is Guid profileId)
+            {
+                var exact = FindAvailableChoice(ModelKeyFor(profileId, chat.LastModel));
+                if (exact is not null) return exact;
+            }
+            else
+            {
+                var legacy = _availableModels.FirstOrDefault(choice => string.Equals(choice.Model, chat.LastModel, StringComparison.OrdinalIgnoreCase));
+                if (legacy is not null) return legacy;
+            }
+        }
+        return ResolveDefaultChoice();
+    }
+
+    private async Task ApplyModelForCurrentChatAsync()
+    {
+        if (_isLoadingModels) return;
+        var selected = ResolvePreferredChoice(_activeChat);
+        ModelPicker.SetSelectedKeySilently(selected?.Key);
+        if (selected is not null) await RefreshSelectedModelCapabilitiesAsync();
+        else RenderCapabilityIndicators([]);
+        UpdateContextRing();
+    }
+
+    private void RefreshModelOverridesUi()
+    {
+        if (OverrideModelPicker is null || DefaultModelPicker is null) return;
+        var favorites = BuildFavoriteKeys();
+        var models = _availableModels.ToList();
+
+        _loadingGenerationUi = true;
+        DefaultModelPicker.SetModels(models, favorites);
+        var defaultKey = DefaultModelKey();
+        DefaultModelPicker.SetSelectedKeySilently(defaultKey.Length == 0 ? null : defaultKey, DefaultModelUnavailableLabel());
+
+        OverrideModelPicker.SetModels(models, favorites);
+        if (FindAvailableChoice(_overrideSelectedKey) is null)
+            _overrideSelectedKey = models.FirstOrDefault()?.Key;
+        OverrideModelPicker.SetSelectedKeySilently(_overrideSelectedKey);
+        _loadingGenerationUi = false;
+
+        RefreshOverrideSummaryAndList();
+    }
+
+    private void DefaultModelPicker_SelectedChanged(object? sender, EventArgs e)
+    {
+        if (_loadingGenerationUi) return;
+        var choice = DefaultModelPicker.SelectedChoice;
+        _settings.DefaultModelProfileId = choice is null || !Guid.TryParseExact(choice.ProfileId, "N", out var profileId) ? null : profileId;
+        _settings.DefaultModel = choice?.Model ?? string.Empty;
+        try { SettingsStore.Save(_settings.Clone()); } catch { }
+        if (!_isBusy && _activeChat.Messages.Count == 0)
+        {
+            _activeChat.LastModel = null;
+            _activeChat.LastProfileId = null;
+            var selected = ResolveDefaultChoice();
+            ModelPicker.SetSelectedKeySilently(selected?.Key);
+            _ = RefreshSelectedModelCapabilitiesAsync();
+            UpdateContextRing();
+        }
+    }
+
+    private void OverrideModelPicker_SelectedChanged(object? sender, EventArgs e)
+    {
+        if (_loadingGenerationUi) return;
+        _overrideSelectedKey = OverrideModelPicker.SelectedKey;
+        RefreshOverrideSummaryAndList();
+    }
+
+    private void ModelPicker_FavoritesChanged(object? sender, EventArgs e)
+    {
+        var source = sender as ModelPickerControl;
+        var favoriteKeys = new HashSet<string>(source?.FavoriteKeys ?? Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
+        var availableByProfile = _availableModels.GroupBy(choice => choice.ProfileId, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.Select(choice => choice.Model).ToList(), StringComparer.OrdinalIgnoreCase);
+        foreach (var profile in _settings.Profiles)
+        {
+            var pid = profile.Id.ToString("N");
+            var loaded = availableByProfile.TryGetValue(pid, out var names) ? names : [];
+            // Ulubione modeli chwilowo niedostępnych zachowujemy; dla wczytanych modeli bierzemy aktualny stan pickera.
+            var kept = profile.FavoriteModels
+                .Where(model => !loaded.Contains(model, StringComparer.OrdinalIgnoreCase))
+                .ToList();
+            var current = _availableModels
+                .Where(choice => string.Equals(choice.ProfileId, pid, StringComparison.OrdinalIgnoreCase) && favoriteKeys.Contains(choice.Key))
+                .Select(choice => choice.Model);
+            profile.FavoriteModels = kept.Concat(current).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        }
+        var keys = BuildFavoriteKeys();
+        foreach (var picker in new[] { ModelPicker, DefaultModelPicker, OverrideModelPicker })
+        {
+            if (!ReferenceEquals(picker, source)) picker.SetFavorites(keys);
+        }
+        try { SettingsStore.Save(_settings.Clone()); } catch { }
+    }
+
+    private void RefreshOverrideSummaryAndList()
+    {
+        if (OverrideSummaryText is null || OverriddenModelsPanel is null) return;
+        var choice = FindAvailableChoice(_overrideSelectedKey);
+        var hasSelection = choice is not null;
+        EditOverrideButton.IsEnabled = hasSelection;
+        var key = hasSelection ? _overrideSelectedKey! : string.Empty;
+        GenerationOptions? custom = null;
+        if (hasSelection) _settings.ModelOverrides.TryGetValue(key, out custom);
+
+        if (!hasSelection)
+        {
+            OverrideSummaryText.Text = _availableModels.Count == 0
+                ? "Brak modeli — połącz się z Ollamą, aby ustawić nadpisania."
+                : "Wybierz model, aby ustawić nadpisanie.";
+            OverrideSummaryText.Foreground = ThemeManager.BrushFor("#7A7A6E");
+            ClearOverrideButton.IsVisible = false;
+        }
+        else if (custom is null)
+        {
+            var profileId = Guid.ParseExact(choice!.ProfileId, "N");
+            OverrideSummaryText.Text = $"{choice.Model} — {choice.ProfileName} · dziedziczy: {DescribeOptions(_settings.ResolveModelOptions(profileId, choice.Model))}";
+            OverrideSummaryText.Foreground = ThemeManager.BrushFor("#7A7A6E");
+            ClearOverrideButton.IsVisible = false;
+        }
+        else
+        {
+            OverrideSummaryText.Text = $"{choice!.Model} — {choice.ProfileName} · nadpisane: {DescribeOptions(custom)}";
+            OverrideSummaryText.Foreground = ThemeManager.BrushFor("#5E8C2C");
+            ClearOverrideButton.IsVisible = true;
+        }
+
+        var entries = _settings.ModelOverrides
+            .Select(pair =>
+            {
+                TrySplitModelKey(pair.Key, out var profileId, out var model);
+                var profile = _settings.FindProfile(profileId);
+                return (Key: pair.Key, Model: model, ProfileId: profileId, ProfileName: profile?.Name ?? "Usunięty profil", IsCloud: profile?.IsCloud == true, Options: pair.Value);
+            })
+            .OrderBy(entry => entry.ProfileName, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(entry => entry.Model, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        OverridesExpanderButton.Content = $"{(_overridesExpanded ? "▾" : "▸")} Nadpisane modele ({entries.Count})";
+        OverriddenModelsScroll.IsVisible = _overridesExpanded;
+        OverriddenModelsPanel.Children.Clear();
+        if (entries.Count == 0)
+        {
+            OverriddenModelsPanel.Children.Add(new TextBlock
+            {
+                Text = "Brak nadpisań — wszystkie modele korzystają z ustawień domyślnych.",
+                FontSize = 12, Foreground = ThemeManager.BrushFor("#7A7A6E"), TextWrapping = TextWrapping.Wrap
+            });
+            return;
+        }
+        foreach (var entry in entries)
+        {
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = 6 };
+            var info = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center };
+            info.Children.Add(new TextBlock
+            {
+                Text = $"{entry.Model} — {entry.ProfileName}", FontSize = 12, FontWeight = FontWeight.SemiBold,
+                Foreground = ThemeManager.BrushFor("#1B1B16"), TextTrimming = TextTrimming.CharacterEllipsis
+            });
+            info.Children.Add(new TextBlock
+            {
+                Text = DescribeOptions(entry.Options), FontSize = 11,
+                Foreground = ThemeManager.BrushFor("#7A7A6E"), TextTrimming = TextTrimming.CharacterEllipsis
+            });
+            row.Children.Add(info);
+
+            var captured = entry;
+            var edit = new Button { Content = "Edytuj", FontSize = 11, Padding = new Thickness(8, 3) };
+            edit.Classes.Add("ghost");
+            edit.Click += async (_, _) =>
+            {
+                _overrideSelectedKey = captured.Key;
+                OverrideModelPicker.SetSelectedKeySilently(captured.Key, FindAvailableChoice(captured.Key) is null ? $"{captured.Model} — {captured.ProfileName} (niedostępny)" : null);
+                RefreshOverrideSummaryAndList();
+                await EditModelOverrideAsync(captured.ProfileId, captured.Model, captured.ProfileName);
+            };
+            Grid.SetColumn(edit, 1);
+            row.Children.Add(edit);
+
+            var remove = new Button { Content = "Usuń", FontSize = 11, Padding = new Thickness(8, 3) };
+            remove.Classes.Add("ghost");
+            remove.Click += (_, _) =>
+            {
+                _settings.ModelOverrides.Remove(captured.Key);
+                try { SettingsStore.Save(_settings.Clone()); } catch { }
+                RefreshOverrideSummaryAndList();
+                UpdateContextRing();
+            };
+            Grid.SetColumn(remove, 2);
+            row.Children.Add(remove);
+            OverriddenModelsPanel.Children.Add(row);
+        }
+    }
+
+    private async void EditModelOverride_Click(object? sender, RoutedEventArgs e)
+    {
+        var choice = FindAvailableChoice(_overrideSelectedKey);
+        if (choice is null || !Guid.TryParseExact(choice.ProfileId, "N", out var profileId)) return;
+        await EditModelOverrideAsync(profileId, choice.Model, choice.ProfileName);
+    }
+
+    private void ClearModelOverride_Click(object? sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_overrideSelectedKey)) return;
+        _settings.ModelOverrides.Remove(_overrideSelectedKey);
+        try { SettingsStore.Save(_settings.Clone()); } catch { }
+        RefreshOverrideSummaryAndList();
+        UpdateContextRing();
+    }
+
+    private void OverridesExpander_Click(object? sender, RoutedEventArgs e)
+    {
+        _overridesExpanded = !_overridesExpanded;
+        RefreshOverrideSummaryAndList();
+    }
+
+    private async Task EditModelOverrideAsync(Guid profileId, string model, string profileName)
+    {
+        var key = _settings.ModelOverrideKey(profileId, model);
+        _settings.ModelOverrides.TryGetValue(key, out var custom);
+        var inherited = _settings.GenerationDefaults.Clone();
+        var result = await ModelSettingsDialog.ShowAsync(this, $"{model} — {profileName}", custom, inherited);
+        if (result is null) return;
+        var isEmpty = result.NumCtx is null && result.Temperature is null && result.TopP is null &&
+                      result.TopK is null && result.Seed is null && result.RepeatPenalty is null && result.NumPredict is null;
+        if (isEmpty) _settings.ModelOverrides.Remove(key);
+        else _settings.ModelOverrides[key] = result;
+        try { SettingsStore.Save(_settings.Clone()); } catch { }
+        RefreshModelOverridesUi();
+        UpdateContextRing();
+    }
+
+    private void ApplyMessageDisplayOptions()
+    {
+        _settings.ShowMessageTime = ShowMessageTimeCheck.IsChecked == true;
+        _settings.ShowMessageStats = ShowMessageStatsCheck.IsChecked == true;
+        _settings.ShowMessageStatsTooltip = ShowMessageStatsTooltipCheck.IsChecked == true;
+        try { SettingsStore.Save(_settings.Clone()); } catch { }
+        RenderChatMessages(_activeChat);
     }
 
     private void ThemePicker_SelectionChanged(object? sender, SelectionChangedEventArgs e)
@@ -217,7 +1119,13 @@ public partial class MainWindow : Window
     private void ThemeManager_ThemeChanged(object? sender, EventArgs e)
     {
         ApplyThemeToWindow();
-        if (ModelPicker.SelectedItem is string model && _capabilitiesByModel.TryGetValue(model, out var capabilities))
+        UpdateContextRing();
+        ModelPicker.RefreshTheme();
+        DefaultModelPicker.RefreshTheme();
+        OverrideModelPicker.RefreshTheme();
+        RefreshProfilesUi();
+        RefreshModelOverridesUi();
+        if (ModelPicker.SelectedKey is string key && _capabilitiesByModel.TryGetValue(key, out var capabilities))
             RenderCapabilityIndicators(capabilities);
         if (_conversation.Count > 0)
             RenderChatMessages(_activeChat);
@@ -227,54 +1135,65 @@ public partial class MainWindow : Window
     {
         Classes.Set("modern", ThemeManager.IsModern);
         Classes.Set("retro", !ThemeManager.IsModern);
-        SetThemeIcon(CopyConversationIcon, "IconCopy");
-        SetThemeIcon(TranscriptIcon, "IconTranscript");
+        Classes.Set("noir", ThemeManager.IsNoir);
 
         // Ikona okna i grafiki wewnątrz aplikacji podążają za rodziną motywu.
         Icon = ThemeManager.WindowIcon;
         var logo = ThemeManager.IsModern ? ModernLogo.Value : RetroLogo.Value;
         WelcomeLogo.Source = logo;
         BrandIcon.Source = logo;
-        ModelPickerIcon.Source = logo;
+        ModelPicker.BrandIcon = logo;
     }
 
     private void SetThemeIcon(Avalonia.Controls.Shapes.Path icon, string geometryKey)
     {
-        var modernGeometry = ThemeManager.IsModern ? TryGetGeometry(geometryKey + "Modern") : null;
-        var useModernGeometry = modernGeometry is not null;
-        icon.Data = modernGeometry ?? TryGetGeometry(geometryKey);
+        icon.Data = TryGetGeometry(geometryKey);
         var brush = ThemeManager.BrushFor("#5E8C2C");
-        icon.Fill = useModernGeometry ? Brushes.Transparent : brush;
-        icon.Stroke = useModernGeometry ? brush : null;
-        icon.StrokeThickness = useModernGeometry ? 1.6 : 0;
+        icon.Fill = Brushes.Transparent;
+        icon.Stroke = brush;
+        icon.StrokeThickness = 1.7;
         icon.StrokeLineCap = PenLineCap.Round;
         icon.StrokeJoin = PenLineJoin.Round;
     }
 
     private void ApplySavedWindowSize()
     {
+        WindowStartupLocation = WindowStartupLocation.Manual;
         if (_settings.WindowWidth is { } width && width >= MinWidth && width <= 10000) Width = width;
         if (_settings.WindowHeight is { } height && height >= MinHeight && height <= 10000) Height = height;
+        FitWindowToWorkArea(center: true);
+        Opened += (_, _) => FitWindowToWorkArea(center: true);
+        Screens.Changed += (_, _) => Dispatcher.UIThread.Post(() =>
+        {
+            if (WindowState == WindowState.Normal) FitWindowToWorkArea(center: true);
+        });
     }
 
-    /// <summary>Odczytuje wartości z kontrolek, zachowując ostatni poprawny port.</summary>
+    /// <summary>
+    /// Klamruje rozmiar i pozycję okna do obszaru roboczego ekranu w DIP, uwzględniając skalowanie DPI.
+    /// Bez tego na Surface Go 2 (150%) pasek tytułu mógłby znaleźć się poza ekranem.
+    /// </summary>
+    private void FitWindowToWorkArea(bool center)
+    {
+        var screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
+        if (screen is null) return;
+        var desiredWidth = Width > 0 ? Width : 1440;
+        var desiredHeight = Height > 0 ? Height : 920;
+        var fitted = WindowBounds.FitToWorkArea(desiredWidth, desiredHeight, MinWidth, MinHeight, screen.WorkingArea, screen.Scaling);
+        Width = fitted.Width;
+        Height = fitted.Height;
+        if (center) Position = fitted.Position;
+    }
+
+    /// <summary>Odczytuje wartości z kontrolek ogólnych (profile zapisują się od razu w swoich akcjach).</summary>
     private AppSettings ReadSettingsFromControls()
     {
         var settings = _settings.Clone();
-        settings.UseDefaultServer = DefaultModeToggle.IsChecked == true;
-        settings.Scheme = SchemePicker.SelectedIndex == 1 ? Uri.UriSchemeHttps : Uri.UriSchemeHttp;
-
-        var host = (HostInput.Text ?? string.Empty).Trim();
-        if (!string.IsNullOrWhiteSpace(host)) settings.Host = host;
-
-        if (int.TryParse((PortInput.Text ?? string.Empty).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var port) &&
-            port is >= 1 and <= 65535)
-        {
-            settings.Port = port;
-        }
-
         settings.Nickname = (NicknameInput.Text ?? string.Empty).Trim();
         settings.Theme = ThemeManager.Normalize((ThemePicker.SelectedItem as ComboBoxItem)?.Content?.ToString());
+        settings.ShowMessageTime = ShowMessageTimeCheck.IsChecked == true;
+        settings.ShowMessageStats = ShowMessageStatsCheck.IsChecked == true;
+        settings.ShowMessageStatsTooltip = ShowMessageStatsTooltipCheck.IsChecked == true;
         return settings;
     }
 
@@ -283,8 +1202,16 @@ public partial class MainWindow : Window
         try
         {
             var settings = ReadSettingsFromControls();
-            settings.WindowWidth = Bounds.Width;
-            settings.WindowHeight = Bounds.Height;
+            if (WindowState == WindowState.Normal)
+            {
+                settings.WindowWidth = Bounds.Width;
+                settings.WindowHeight = Bounds.Height;
+            }
+            else
+            {
+                settings.WindowWidth = _settings.WindowWidth;
+                settings.WindowHeight = _settings.WindowHeight;
+            }
             _settings = settings.Clone();
             SettingsStore.Save(settings);
         }
@@ -294,79 +1221,31 @@ public partial class MainWindow : Window
         }
     }
 
-    private bool TryValidateEndpoint(out string error)
+    private static string DescribeOllamaError(Exception exception)
     {
-        error = string.Empty;
-        if (DefaultModeToggle.IsChecked == true) return true;
-
-        var host = (HostInput.Text ?? string.Empty).Trim();
-        if (string.IsNullOrWhiteSpace(host))
-        {
-            error = "Wpisz adres IP lub nazwę hosta Ollama.";
-            return false;
-        }
-
-        if (!int.TryParse((PortInput.Text ?? string.Empty).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var port) ||
-            port is < 1 or > 65535)
-        {
-            error = "Port musi być liczbą od 1 do 65535.";
-            return false;
-        }
-
-        if (host.Contains("://", StringComparison.Ordinal) &&
-            (!Uri.TryCreate(host, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")))
-        {
-            error = "Adres musi być poprawnym URL-em HTTP lub HTTPS.";
-            return false;
-        }
-
-        return true;
+        if (exception is HttpRequestException { StatusCode: System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden })
+            return "brak lub nieprawidłowy klucz API Ollama Cloud (401/403).";
+        var text = exception.Message;
+        if (text.Contains("401", StringComparison.Ordinal) || text.Contains("Unauthorized", StringComparison.OrdinalIgnoreCase))
+            return "brak lub nieprawidłowy klucz API Ollama Cloud (401/403).";
+        return text;
     }
 
     private void ShowSettingsStatus(string message, bool isError)
     {
+        if (SettingsStatusText is null) return;
         SettingsStatusText.Text = message;
         SettingsStatusText.Foreground = ThemeManager.BrushFor(isError ? "#A8402F" : "#5E8C2C");
         SettingsStatusText.IsVisible = true;
     }
 
-    private void HideSettingsStatus() => SettingsStatusText.IsVisible = false;
-
-    private async void TestConnection_Click(object? sender, RoutedEventArgs e)
+    private void HideSettingsStatus()
     {
-        if (!TryValidateEndpoint(out var error))
-        {
-            ShowSettingsStatus(error, true);
-            return;
-        }
-
-        TestConnectionButton.IsEnabled = false;
-        ShowSettingsStatus("Testowanie połączenia…", false);
-        try
-        {
-            var models = await _ollama.GetModelsAsync(GetBaseAddress());
-            ShowSettingsStatus(models.Count == 0
-                ? "Serwer odpowiada, ale nie ma pobranych modeli."
-                : $"Połączenie działa. Wykryte modele: {models.Count}.", false);
-        }
-        catch (Exception exception)
-        {
-            ShowSettingsStatus($"Błąd połączenia: {exception.Message}", true);
-        }
-        finally
-        {
-            TestConnectionButton.IsEnabled = true;
-        }
+        if (SettingsStatusText is not null) SettingsStatusText.IsVisible = false;
     }
 
     private async void SaveSettings_Click(object? sender, RoutedEventArgs e)
     {
-        if (!TryValidateEndpoint(out var error))
-        {
-            ShowSettingsStatus(error, true);
-            return;
-        }
-
         try
         {
             PersistSettings(silent: false);
@@ -377,7 +1256,6 @@ public partial class MainWindow : Window
             ShowSettingsStatus($"Nie udało się zapisać ustawień: {exception.Message}", true);
             return;
         }
-
         await RefreshModelsAsync();
     }
 
@@ -386,13 +1264,24 @@ public partial class MainWindow : Window
 
     // ----- Rozmowy -----
 
-    private void NewChat_Click(object? sender, RoutedEventArgs e) => StartNewChat();
-
-    private void StartNewChat()
+    private void NewChat_Click(object? sender, RoutedEventArgs e)
     {
-        SetTranscriptSelectionMode(false);
+        if (_newChatLongPressTriggered)
+        {
+            _newChatLongPressTriggered = false;
+            return;
+        }
+        StartNewChat();
+    }
+
+    private void StartNewChat() => StartNewChatCore(false);
+
+    private void StartPrivateChatFromUi(bool enabled) => StartNewChatCore(enabled);
+
+    private void StartNewChatCore(bool privateMode)
+    {
         _conversation.Clear();
-        TranscriptSelectionButton.IsEnabled = false;
+        SetPrivateMode(privateMode);
         _activeChat = new ChatSession { Title = _isPrivateMode ? "Tryb prywatny" : "Nowa rozmowa" };
         UpdateBusyState();
         ChatTitle.Text = _activeChat.Title;
@@ -409,9 +1298,11 @@ public partial class MainWindow : Window
         SettingsView.IsVisible = false;
         ChatView.IsVisible = true;
         SetComposerMode(false);
+        UpdateFolderUi();
         WelcomeDescription.Text = _isPrivateMode
-            ? "Tryb prywatny jest włączony. Ta rozmowa nie trafi do historii i zniknie po zamknięciu aplikacji."
+            ? "Tryb prywatny NOIR jest aktywny. Ta rozmowa nie trafi do historii i zniknie po zamknięciu aplikacji."
             : "Wybierz model u góry i wpisz wiadomość, aby rozpocząć.";
+        _ = ApplyModelForCurrentChatAsync();
         MessageInput.Focus();
     }
 
@@ -427,22 +1318,169 @@ public partial class MainWindow : Window
 
         Grid.SetColumn(ComposerBlock, conversation ? 0 : 1);
         ChatComposerHost.IsVisible = conversation;
+
+        // W rozmowie pasek folderu/kolejki jest pływający nad treścią (bez odbierania miejsca wiadomościom).
+        if (conversation)
+        {
+            while (WelcomeFloatingInfoHost.Children.Count > 0)
+            {
+                var child = WelcomeFloatingInfoHost.Children[0];
+                WelcomeFloatingInfoHost.Children.RemoveAt(0);
+                ChatFloatingInfoHost.Children.Add(child);
+            }
+        }
+        else
+        {
+            while (ChatFloatingInfoHost.Children.Count > 0)
+            {
+                var child = ChatFloatingInfoHost.Children[0];
+                ChatFloatingInfoHost.Children.RemoveAt(0);
+                WelcomeFloatingInfoHost.Children.Add(child);
+            }
+        }
+        ChatFloatingInfoHost.IsVisible = conversation;
+        UpdateMessagesBottomPadding();
     }
 
-    private void PrivateMode_Changed(object? sender, RoutedEventArgs e)
+    private void UpdateMessagesBottomPadding()
     {
-        if (_updatingPrivateToggle) return;
-        SetPrivateMode(PrivateModeToggle.IsChecked == true);
+        if (MessagesContent is null) return;
+        var hasFloating = _conversation.Count > 0 && (FolderBar.IsVisible || QueuePanel.IsVisible);
+        var top = _conversation.Count > 0 ? 38 : 0;
+        MessagesContent.Margin = new Thickness(34, top, 34, hasFloating ? 58 : 26);
     }
 
     private void SetPrivateMode(bool enabled)
     {
         _isPrivateMode = enabled;
-        _updatingPrivateToggle = true;
-        PrivateModeToggle.IsChecked = enabled;
-        _updatingPrivateToggle = false;
         ChatView.Classes.Set("private", enabled);
-        StartNewChat();
+        ThemeManager.SetNoir(enabled);
+    }
+
+    private async void ExportHistory_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_isBusy) { await DialogService.ShowAsync(this, "Poczekaj na zakończenie generowania.", "Eksport historii"); return; }
+        if (_chats.Count == 0) { await DialogService.ShowAsync(this, "Historia rozmów jest pusta.", "Eksport historii"); return; }
+        try
+        {
+            var choose = await DialogService.ChooseAsync(
+                this, "Eksport historii",
+                $"Zostanie wyeksportowanych {_chats.Count} rozmów do pliku JSON (bez ustawień i profili serwerów). Plik zawiera treść rozmów i może być duży, jeśli są w nich obrazy.",
+                "Eksportuj JSON", "Anuluj");
+            if (choose != "primary") return;
+            var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = "Eksport historii rozmów",
+                SuggestedFileName = $"PromptLama-historia-{DateTime.Now:yyyyMMdd-HHmm}.json",
+                DefaultExtension = "json",
+                FileTypeChoices = [new FilePickerFileType("JSON (*.json)") { Patterns = ["*.json"] }]
+            });
+            var path = file?.TryGetLocalPath();
+            if (string.IsNullOrWhiteSpace(path)) return;
+            var exported = new
+            {
+                Format = "promptlama-history",
+                Version = 1,
+                ExportedAt = DateTimeOffset.Now,
+                App = "PromptLama Beta",
+                Chats = _chats
+            };
+            await File.WriteAllTextAsync(path, JsonSerializer.Serialize(exported, new JsonSerializerOptions { WriteIndented = true }));
+            await DialogService.ShowAsync(this, $"Wyeksportowano {_chats.Count} rozmów do:\n{path}", "Eksport historii");
+        }
+        catch (Exception exception)
+        {
+            await DialogService.ShowAsync(this, $"Nie udało się wyeksportować historii: {exception.Message}", "Eksport historii");
+        }
+    }
+
+    private async void ImportHistory_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_isBusy) { await DialogService.ShowAsync(this, "Poczekaj na zakończenie generowania.", "Import historii"); return; }
+        try
+        {
+            var file = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "Import historii rozmów", AllowMultiple = false,
+                FileTypeFilter = [new FilePickerFileType("JSON (*.json)") { Patterns = ["*.json"] }, FilePickerFileTypes.All]
+            });
+            var path = file.FirstOrDefault()?.TryGetLocalPath();
+            if (string.IsNullOrWhiteSpace(path)) return;
+            var info = new FileInfo(path);
+            if (info.Length > 150 * 1024 * 1024)
+            {
+                await DialogService.ShowAsync(this, "Plik jest zbyt duży (limit 150 MB).", "Import historii");
+                return;
+            }
+            var json = await File.ReadAllTextAsync(path);
+            List<ChatSession>? imported;
+            using (var document = JsonDocument.Parse(json))
+            {
+                if (document.RootElement.ValueKind == JsonValueKind.Object &&
+                    document.RootElement.TryGetProperty("Chats", out var chatsElement))
+                    imported = JsonSerializer.Deserialize<List<ChatSession>>(chatsElement.GetRawText());
+                else if (document.RootElement.ValueKind == JsonValueKind.Array)
+                    imported = JsonSerializer.Deserialize<List<ChatSession>>(json);
+                else
+                    imported = null;
+            }
+            imported = (imported ?? []).Where(chat => chat.Messages is { Count: > 0 }).ToList();
+            foreach (var chat in imported)
+            {
+                chat.Messages = chat.Messages.Where(message => message.Role is "user" or "assistant").ToList();
+                if (string.IsNullOrWhiteSpace(chat.Title)) chat.Title = "Importowana rozmowa";
+                if (chat.Id == Guid.Empty) chat.Id = Guid.NewGuid();
+            }
+            imported = imported.Where(chat => chat.Messages.Count > 0).GroupBy(chat => chat.Id).Select(group => group.First()).ToList();
+            if (imported.Count == 0)
+            {
+                await DialogService.ShowAsync(this, "Nie znaleziono rozmów do importu.", "Import historii");
+                return;
+            }
+            var choice = await DialogService.ChooseAsync(
+                this, "Import historii",
+                $"Znaleziono {imported.Count} rozmów.\n\nScal — doda nowe i zaktualizuje istniejące o tym samym ID (nowsza data).\nZastąp — usunie obecną historię i zastąpi ją importem.",
+                "Scal", "Zastąp");
+            if (choice is null) return;
+            var merge = choice == "primary";
+            int added = 0, updated = 0, skipped = 0;
+            if (merge)
+            {
+                foreach (var importedChat in imported)
+                {
+                    var existing = _chats.FirstOrDefault(chat => chat.Id == importedChat.Id);
+                    if (existing is null) { _chats.Add(importedChat); added++; }
+                    else if (importedChat.UpdatedAt > existing.UpdatedAt)
+                    {
+                        var index = _chats.IndexOf(existing);
+                        _chats[index] = importedChat;
+                        updated++;
+                    }
+                    else skipped++;
+                }
+            }
+            else
+            {
+                foreach (var generation in _generationCancellations.Values.ToArray()) generation.Cancel();
+                _chats.Clear();
+                _chats.AddRange(imported);
+                added = imported.Count;
+                _activeChat = new ChatSession();
+            }
+            if (_isPrivateMode) SetPrivateMode(false);
+            RefreshHistoryList();
+            StartNewChat();
+            await SaveChatsAsync();
+            await DialogService.ShowAsync(this, $"Import zakończony. Dodano: {added}, zaktualizowano: {updated}, pominięto: {skipped}.", "Import historii");
+        }
+        catch (JsonException exception)
+        {
+            await DialogService.ShowAsync(this, $"Plik nie jest poprawnym eksportem historii: {exception.Message}", "Import historii");
+        }
+        catch (Exception exception)
+        {
+            await DialogService.ShowAsync(this, $"Nie udało się zaimportować historii: {exception.Message}", "Import historii");
+        }
     }
 
     private async void ClearAllChats_Click(object? sender, RoutedEventArgs e)
@@ -466,156 +1504,144 @@ public partial class MainWindow : Window
         await SaveChatsAsync();
     }
 
-    private void DefaultModeToggle_Changed(object? sender, RoutedEventArgs e)
+    private string DescribeSelectedEndpoint()
     {
-        UpdateConnectionMode();
-    }
-
-    private void UpdateConnectionMode()
-    {
-        var useDefaults = DefaultModeToggle.IsChecked == true;
-        EndpointPanel.IsEnabled = !useDefaults;
-        EndpointPanel.Opacity = useDefaults ? 0.55 : 1;
-        ModeDescription.Text = useDefaults
-            ? "Używaj standardowego adresu lokalnego Ollama."
-            : "Wpisz adres hosta i port, pod którym działa serwer Ollama.";
-        ModeBadge.Text = useDefaults ? "DOMYŚLNE" : "WŁASNE";
-        EndpointNote.Text = useDefaults
-            ? $"Adres domyślny: {AppSettings.DefaultScheme}://{AppSettings.DefaultHost}:{AppSettings.DefaultPort}"
-            : $"Adres własny: {DescribeEndpoint()}";
-        HideSettingsStatus();
-    }
-
-    private void EndpointInput_Changed(object? sender, TextChangedEventArgs e)
-    {
-        if (DefaultModeToggle is not null && DefaultModeToggle.IsChecked == false)
+        var choice = ModelPicker.SelectedChoice;
+        if (choice is not null && Guid.TryParseExact(choice.ProfileId, "N", out var profileId) && _settings.FindProfile(profileId) is { } selectedProfile)
         {
-            EndpointNote.Text = $"Adres własny: {DescribeEndpoint()}";
+            try { return GetBaseAddressFor(selectedProfile).AbsoluteUri.TrimEnd('/'); }
+            catch { return "nieprawidłowy adres"; }
         }
-    }
-
-    private string DescribeEndpoint()
-    {
-        try
+        var first = _settings.GetEnabledProfiles().FirstOrDefault() ?? _settings.Profiles.FirstOrDefault();
+        if (first is not null)
         {
-            return GetBaseAddress().AbsoluteUri.TrimEnd('/');
+            try { return GetBaseAddressFor(first).AbsoluteUri.TrimEnd('/'); }
+            catch { return "nieprawidłowy adres"; }
         }
-        catch
-        {
-            return "nieprawidłowy adres";
-        }
+        return "brak profilu";
     }
 
     private async Task RefreshModelsAsync()
     {
-        if (_isLoadingModels)
-        {
-            return;
-        }
-
+        if (_isLoadingModels) return;
         _isLoadingModels = true;
-        ModelPicker.IsHitTestVisible = false;
-        ModelPicker.Focusable = false;
+        ModelPicker.IsEnabled = false;
         SetConnectionState(ConnectionState.Connecting);
 
         try
         {
-            var endpoint = GetBaseAddress();
-            var previousSelection = ModelPicker.SelectedItem as string;
-            var models = await _ollama.GetModelsAsync(endpoint);
-
-            if (!string.Equals(_loadedEndpoint, endpoint.AbsoluteUri, StringComparison.OrdinalIgnoreCase))
+            var enabledProfiles = _settings.GetEnabledProfiles();
+            var previousKey = ModelPicker.SelectedKey;
+            var results = await Task.WhenAll(enabledProfiles.Select(async profile =>
             {
-                _capabilitiesByModel.Clear();
-                _loadedModelDetails.Clear();
-                _unsupportedThinkingModels.Clear();
+                try
+                {
+                    var models = await ClientFor(profile).GetModelsAsync(GetBaseAddressFor(profile));
+                    return (Profile: profile, Models: models, Error: (string?)null);
+                }
+                catch (Exception exception)
+                {
+                    var message = profile.IsCloud ? DescribeOllamaError(exception) : exception.Message;
+                    return (Profile: profile, Models: (IReadOnlyList<OllamaModel>)[], Error: message);
+                }
+            }));
+
+            _availableModels.Clear();
+            _capabilitiesByModel.Clear();
+            _loadedModelDetails.Clear();
+            _unsupportedThinkingModels.Clear();
+            _contextLengths.Clear();
+            ModelPicker.SetEmptyText("Wybierz model");
+
+            var errors = new List<string>();
+            foreach (var result in results)
+            {
+                var runtime = RuntimeFor(result.Profile.Id);
+                if (result.Error is null)
+                {
+                    runtime.Reachable = true;
+                    runtime.ModelCount = result.Models.Count;
+                    runtime.Status = result.Models.Count == 0
+                        ? "Połączono — brak modeli."
+                        : $"Połączono · modele: {result.Models.Count}.";
+                    var profileKey = result.Profile.Id.ToString("N");
+                    foreach (var model in result.Models)
+                    {
+                        var choice = new ModelChoice(profileKey, model.Name, result.Profile.Name, result.Profile.IsCloud);
+                        _availableModels.Add(choice);
+                        _capabilitiesByModel[choice.Key] = new HashSet<string>(model.Capabilities, StringComparer.OrdinalIgnoreCase);
+                    }
+                }
+                else
+                {
+                    runtime.Reachable = false;
+                    runtime.ModelCount = 0;
+                    runtime.Status = $"Błąd: {result.Error}";
+                    errors.Add($"{result.Profile.Name}: {result.Error}");
+                }
             }
 
-            _loadedEndpoint = endpoint.AbsoluteUri;
-            ModelPicker.Items.Clear();
+            var favorites = BuildFavoriteKeys();
+            ModelPicker.SetModels(_availableModels, favorites);
 
-            if (models.Count == 0)
+            if (enabledProfiles.Count == 0)
             {
+                ModelPicker.SetSelectedKeySilently(null);
+                ModelPicker.SetEmptyText("Brak włączonych profili");
                 RenderCapabilityIndicators([]);
-                ModelPicker.Items.Add(new ComboBoxItem { Content = "Brak pobranych modeli", IsEnabled = false });
-                ModelPicker.SelectedIndex = 0;
-                WelcomeDescription.Text = "Ollama działa, ale nie ma pobranych modeli. Pobierz model w Ollama i spróbuj ponownie.";
-                SetConnectionState(ConnectionState.NoModels);
+                WelcomeDescription.Text = "Włącz co najmniej jeden profil w Ustawienia → Profile.";
+                RefreshModelOverridesUi();
+                UpdateContextRing();
+                SetConnectionState(ConnectionState.Offline, "Brak włączonych profili.");
                 return;
             }
 
-            foreach (var model in models)
+            var selected = ResolvePreferredChoice(_activeChat);
+            if ((selected is null || string.IsNullOrWhiteSpace(_activeChat.LastModel)) &&
+                _activeChat.Messages.Count > 0 && FindAvailableChoice(previousKey) is { } previousChoice)
             {
-                ModelPicker.Items.Add(model.Name);
-                _capabilitiesByModel[model.Name] = new HashSet<string>(model.Capabilities, StringComparer.OrdinalIgnoreCase);
-                // Tags replace the cached capabilities; refresh show at the same endpoint as well.
-                _loadedModelDetails.Remove(model.Name);
-                _unsupportedThinkingModels.Remove(model.Name);
+                selected = previousChoice;
+            }
+            ModelPicker.SetSelectedKeySilently(selected?.Key);
+
+            if (_availableModels.Count == 0)
+            {
+                RenderCapabilityIndicators([]);
+                ModelPicker.SetEmptyText(errors.Count > 0 ? "Brak dostępnych modeli" : "Brak pobranych modeli");
+                WelcomeDescription.Text = errors.Count > 0
+                    ? $"Nie udało się pobrać modeli z włączonych profili. {string.Join(" · ", errors)}"
+                    : "Połączone profile nie mają pobranych modeli.";
+                RefreshModelOverridesUi();
+                UpdateContextRing();
+                SetConnectionState(errors.Count > 0 ? ConnectionState.Offline : ConnectionState.NoModels,
+                    errors.Count > 0 ? string.Join("\n", errors) : null);
+                return;
             }
 
-            var selectedIndex = previousSelection is null
-                ? -1
-                : models.ToList().FindIndex(model => string.Equals(model.Name, previousSelection, StringComparison.OrdinalIgnoreCase));
-            ModelPicker.SelectedIndex = selectedIndex >= 0 ? selectedIndex : 0;
             WelcomeDescription.Text = "Wybierz model u góry i wpisz wiadomość, aby rozpocząć.";
-            SetConnectionState(ConnectionState.Connected);
+            RefreshModelOverridesUi();
+            SetConnectionState(ConnectionState.Connected, errors.Count > 0 ? $"Część profili niedostępna: {string.Join(" · ", errors)}" : null);
             await RefreshSelectedModelCapabilitiesAsync();
+            UpdateContextRing();
         }
         catch (Exception exception)
         {
-            _loadedEndpoint = null;
+            _availableModels.Clear();
+            _capabilitiesByModel.Clear();
             RenderCapabilityIndicators([]);
-            ModelPicker.Items.Clear();
-            ModelPicker.Items.Add(new ComboBoxItem { Content = "Ollama niedostępna", IsEnabled = false });
-            ModelPicker.SelectedIndex = 0;
-            WelcomeDescription.Text = $"Nie udało się połączyć z Ollama. Sprawdź, czy Ollama działa pod wybranym adresem. {exception.Message}";
+            ModelPicker.SetModels([], BuildFavoriteKeys());
+            ModelPicker.SetSelectedKeySilently(null);
+            ModelPicker.SetEmptyText("Ollama niedostępna");
+            WelcomeDescription.Text = $"Nie udało się pobrać listy modeli. {exception.Message}";
             SetConnectionState(ConnectionState.Offline, exception.Message);
+            RefreshModelOverridesUi();
+            UpdateContextRing();
         }
         finally
         {
             _isLoadingModels = false;
+            RefreshProfilesUi();
             UpdateBusyState();
-        }
-    }
-
-    private Uri GetBaseAddress()
-    {
-        if (DefaultModeToggle.IsChecked == true)
-        {
-            return new UriBuilder(AppSettings.DefaultScheme, AppSettings.DefaultHost, AppSettings.DefaultPort).Uri;
-        }
-
-        var host = (HostInput.Text ?? string.Empty).Trim();
-        if (string.IsNullOrWhiteSpace(host))
-        {
-            throw new InvalidOperationException("Wpisz adres IP lub nazwę hosta Ollama.");
-        }
-
-        if (!int.TryParse((PortInput.Text ?? string.Empty).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var port) ||
-            port is < 1 or > 65535)
-        {
-            throw new InvalidOperationException("Port musi być liczbą od 1 do 65535.");
-        }
-
-        if (host.Contains("://", StringComparison.Ordinal))
-        {
-            if (!Uri.TryCreate(host, UriKind.Absolute, out var supplied) ||
-                (supplied.Scheme != Uri.UriSchemeHttp && supplied.Scheme != Uri.UriSchemeHttps))
-            {
-                throw new InvalidOperationException("Wpisz poprawny adres serwera HTTP lub HTTPS.");
-            }
-
-            return new UriBuilder(supplied.Scheme, supplied.Host, port).Uri;
-        }
-
-        var scheme = SchemePicker.SelectedIndex == 1 ? Uri.UriSchemeHttps : Uri.UriSchemeHttp;
-        try
-        {
-            return new UriBuilder(scheme, host, port).Uri;
-        }
-        catch (UriFormatException exception)
-        {
-            throw new InvalidOperationException("Wpisz poprawny adres IP lub nazwę hosta.", exception);
         }
     }
 
@@ -635,7 +1661,7 @@ public partial class MainWindow : Window
         ConnectionIcon.Stroke = ThemeManager.BrushFor(color);
         ConnectionButton.Classes.Set("offline", state is ConnectionState.Offline or ConnectionState.Error);
 
-        var tip = $"{label} · {DescribeEndpoint()}";
+        var tip = $"{label} · {DescribeSelectedEndpoint()}";
         if (!string.IsNullOrWhiteSpace(detail)) tip += $"\n{detail}";
         tip += "\nKliknij, aby ponowić połączenie.";
         ToolTip.SetTip(ConnectionButton, tip);
@@ -643,19 +1669,23 @@ public partial class MainWindow : Window
 
     private void ShowConnectionError(Exception exception)
     {
-        _loadedEndpoint = null;
+        _availableModels.Clear();
+        _capabilitiesByModel.Clear();
         RenderCapabilityIndicators([]);
-        ModelPicker.Items.Clear();
-        ModelPicker.Items.Add(new ComboBoxItem { Content = "Ollama niedostępna", IsEnabled = false });
-        ModelPicker.SelectedIndex = 0;
+        ModelPicker.SetModels([], BuildFavoriteKeys());
+        ModelPicker.SetSelectedKeySilently(null);
+        ModelPicker.SetEmptyText("Ollama niedostępna");
         WelcomeDescription.Text = $"Nie udało się połączyć z Ollama. {exception.Message}";
         SetConnectionState(ConnectionState.Offline, exception.Message);
+        RefreshModelOverridesUi();
     }
 
     private void Send_Click(object? sender, RoutedEventArgs e)
     {
         if (_generationCancellations.TryGetValue(_activeChat.Id, out var activeGeneration))
         {
+            _queuePaused = true;
+            UpdateQueueUi();
             activeGeneration.Cancel();
             SendButton.IsEnabled = false;
             SetConnectionState(ConnectionState.Connecting, "Przerywanie generowania…");
@@ -682,7 +1712,7 @@ public partial class MainWindow : Window
 
     private void Window_PreviewDragOver(object? sender, DragEventArgs e)
     {
-        e.DragEffects = !_isBusy && e.DataTransfer.Contains(DataFormat.File) ? DragDropEffects.Copy : DragDropEffects.None;
+        e.DragEffects = e.DataTransfer.Contains(DataFormat.File) ? DragDropEffects.Copy : DragDropEffects.None;
         e.Handled = true;
     }
 
@@ -695,11 +1725,6 @@ public partial class MainWindow : Window
 
     private async void AddAttachments(IEnumerable<string> filePaths)
     {
-        if (_isBusy)
-        {
-            return;
-        }
-
         var rejected = new List<string>();
         foreach (var path in filePaths)
         {
@@ -746,10 +1771,7 @@ public partial class MainWindow : Window
             }
         }
 
-        AttachmentLabel.Text = _attachments.Count == 1
-            ? _attachments[0].Name
-            : $"{_attachments.Count} załączniki: {string.Join(", ", _attachments.Select(file => file.Name))}";
-        AttachmentLabel.IsVisible = _attachments.Count > 0;
+        RefreshAttachmentLabel();
 
         if (rejected.Count > 0)
         {
@@ -757,64 +1779,74 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void ModelPicker_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    private async void ModelPicker_SelectedChanged(object? sender, EventArgs e)
     {
-        if (_isLoadingModels || _isBusy || ModelPicker.SelectedItem is not string)
+        if (_isLoadingModels || _isBusy) return;
+        var choice = ModelPicker.SelectedChoice;
+        if (choice is null) return;
+
+        var changed = !string.Equals(_activeChat.LastModel, choice.Model, StringComparison.OrdinalIgnoreCase) ||
+                      _activeChat.LastProfileId?.ToString("N") != choice.ProfileId;
+        if (changed)
         {
-            return;
+            _activeChat.LastModel = choice.Model;
+            _activeChat.LastProfileId = Guid.TryParseExact(choice.ProfileId, "N", out var profileId) ? profileId : null;
+            if (!_isPrivateMode && _chats.Any(chat => chat.Id == _activeChat.Id))
+                _ = SaveChatsAsync();
         }
 
         await RefreshSelectedModelCapabilitiesAsync();
+        UpdateContextRing();
     }
 
     private async Task RefreshSelectedModelCapabilitiesAsync(CancellationToken cancellationToken = default)
     {
-        if (ModelPicker.SelectedItem is not string model)
+        var choice = ModelPicker.SelectedChoice;
+        if (choice is null)
         {
             RenderCapabilityIndicators([]);
             return;
         }
-
-        if (!_capabilitiesByModel.TryGetValue(model, out var capabilities))
+        var key = choice.Key;
+        if (!_capabilitiesByModel.TryGetValue(key, out var capabilities))
         {
             capabilities = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            _capabilitiesByModel[model] = capabilities;
+            _capabilitiesByModel[key] = capabilities;
         }
 
         RenderCapabilityIndicators(capabilities);
 
-        if (_loadedModelDetails.Contains(model))
-        {
-            return;
-        }
+        if (_loadedModelDetails.Contains(key)) return;
 
         try
         {
-            var details = await _ollama.GetModelDetailsAsync(GetBaseAddress(), model, cancellationToken);
+            if (!Guid.TryParseExact(choice.ProfileId, "N", out var profileId)) return;
+            var profile = _settings.FindProfile(profileId);
+            if (profile is null) return;
+            var details = await ClientFor(profile).GetModelDetailsAsync(GetBaseAddressFor(profile), choice.Model, cancellationToken);
+            if (details.ContextLength is > 0) _contextLengths[key] = details.ContextLength.Value;
             capabilities.UnionWith(details.Capabilities);
             if (details.SupportsThinking == false)
             {
-                _unsupportedThinkingModels.Add(model);
+                _unsupportedThinkingModels.Add(key);
                 capabilities.Remove("thinking");
             }
             else
             {
-                _unsupportedThinkingModels.Remove(model);
+                _unsupportedThinkingModels.Remove(key);
             }
-            _loadedModelDetails.Add(model);
+            _loadedModelDetails.Add(key);
         }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
+        catch (OperationCanceledException) { return; }
         catch
         {
             // The list endpoint may already provide enough capability information.
         }
 
-        if (string.Equals(ModelPicker.SelectedItem as string, model, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(ModelPicker.SelectedKey, key, StringComparison.OrdinalIgnoreCase))
         {
             RenderCapabilityIndicators(capabilities);
+            UpdateContextRing();
         }
     }
 
@@ -829,6 +1861,12 @@ public partial class MainWindow : Window
         foreach (var capability in CapabilityDefinitions)
         {
             CapabilityPanel.Children.Add(CreateCapabilityBadge(capability, available.Contains(capability.Key)));
+        }
+        var known = CapabilityDefinitions.Select(definition => definition.Key).Append("completion").ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var extra in available.Where(key => !known.Contains(key)).OrderBy(key => key, StringComparer.OrdinalIgnoreCase))
+        {
+            CapabilityPanel.Children.Add(CreateCapabilityBadge(
+                (extra, "IconCapGeneric", extra.ToUpperInvariant(), $"Możliwość zgłoszona przez model: {extra}."), true));
         }
 
         UpdateOptionAvailability(available);
@@ -850,6 +1888,14 @@ public partial class MainWindow : Window
 
         ThinkingLabel.Foreground = ThemeManager.BrushFor(supportsThinking ? "#1B1B16" : "#B3B1A2");
         WebSearchLabel.Foreground = ThemeManager.BrushFor(supportsTools ? "#1B1B16" : "#B3B1A2");
+        var hasFolder = HasValidFolder(_activeChat);
+        ToolsToggle.IsEnabled = supportsTools && hasFolder;
+        ToolsLabel.Foreground = ThemeManager.BrushFor(supportsTools && hasFolder ? "#1B1B16" : "#B3B1A2");
+        ToolTip.SetTip(ToolsToggle, !supportsTools
+            ? "Wybrany model nie zgłasza obsługi narzędzi, więc Tools jest wyłączony."
+            : !hasFolder
+                ? "Najpierw wybierz folder (Otwórz folder), aby korzystać z narzędzi plikowych."
+                : "Narzędzia plikowe: odczyt, zapis, edycja i usuwanie w wybranym folderze.");
 
         ToolTip.SetTip(ThinkingToggle, supportsThinking
             ? "Osobny tryb rozumowania. Model zgłasza obsługę Thinking."
@@ -861,24 +1907,39 @@ public partial class MainWindow : Window
 
     private Control CreateCapabilityBadge((string Key, string GeometryKey, string Title, string Description) capability, bool supported)
     {
-        var modernGeometryKey = capability.GeometryKey + "Modern";
-        var useModernGeometry = ThemeManager.IsModern && TryGetGeometry(modernGeometryKey) is not null;
-        var iconBrush = ThemeManager.BrushFor(supported ? "#1B1B16" : "#C4C2B4");
+        var registeredColor = CapabilityColors.TryGetValue(capability.Key, out var accent) ? accent : CapabilityColors["generic"];
+        var accentColor = Color.Parse(registeredColor);
+        var iconBrush = supported
+            ? new SolidColorBrush(accentColor)
+            : new SolidColorBrush(Color.Parse("#B9B7AA"));
         var icon = new Avalonia.Controls.Shapes.Path
         {
-            Width = 16,
-            Height = 16,
-            Stretch = Stretch.Fill,
-            Fill = useModernGeometry ? Brushes.Transparent : iconBrush,
-            Stroke = useModernGeometry ? iconBrush : null,
-            StrokeThickness = useModernGeometry ? 1.7 : 0,
+            Stretch = Stretch.None,
+            Fill = Brushes.Transparent,
+            Stroke = iconBrush,
+            StrokeThickness = 2.5,
             StrokeLineCap = PenLineCap.Round,
             StrokeJoin = PenLineJoin.Round,
+            Opacity = supported ? 1 : 0.45
+        };
+        if (TryGetGeometry(capability.GeometryKey) is { } geometry) icon.Data = geometry;
+        var viewport = new Canvas { Width = 24, Height = 24 };
+        viewport.Children.Add(icon);
+        var viewbox = new Viewbox { Width = 13, Height = 13, Stretch = Stretch.Uniform, Child = viewport };
+        var circle = new Border
+        {
+            Width = 22,
+            Height = 22,
+            CornerRadius = new CornerRadius(11),
+            BorderThickness = new Thickness(1),
+            Background = supported ? new SolidColorBrush(Color.FromArgb(38, accentColor.R, accentColor.G, accentColor.B)) : Brushes.Transparent,
+            BorderBrush = supported
+                ? new SolidColorBrush(Color.FromArgb(150, accentColor.R, accentColor.G, accentColor.B))
+                : ThemeManager.BrushFor("#DEDCCF"),
+            Child = viewbox,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center
         };
-
-        if (TryGetGeometry(useModernGeometry ? modernGeometryKey : capability.GeometryKey) is { } geometry) icon.Data = geometry;
 
         var tip = new StackPanel { MaxWidth = 250, Spacing = 3 };
         tip.Children.Add(new TextBlock
@@ -895,66 +1956,462 @@ public partial class MainWindow : Window
             TextWrapping = TextWrapping.Wrap,
             Foreground = ThemeManager.BrushFor("#5A5A4E")
         });
+        ToolTip.SetTip(circle, tip);
         var badge = new Border
         {
             Width = 22,
             Height = 42,
             Background = Brushes.Transparent,
-            Child = icon,
+            Child = circle,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center
         };
-        ToolTip.SetTip(badge, tip);
         return badge;
+    }
+
+    private void UpdateContextRing()
+    {
+        if (ContextRingProgress is null || ContextRingHost is null) return;
+        var choice = ModelPicker.SelectedChoice;
+        int? limit = null;
+        if (choice is not null && Guid.TryParseExact(choice.ProfileId, "N", out var profileId))
+        {
+            limit = _settings.ResolveModelOptions(profileId, choice.Model).NumCtx ??
+                    (_contextLengths.TryGetValue(choice.Key, out var contextLength) ? contextLength : null);
+        }
+        long used = 0;
+        var lastPromptTokens = _activeChat.Messages.LastOrDefault(message => message.Role == "assistant")?.Stats?.PromptTokens;
+        if (lastPromptTokens is { } actual) used = actual;
+        else if (_activeChat.Messages.Count > 0)
+        {
+            var chars = _activeChat.Messages.Sum(message => (long)(message.Content?.Length ?? 0) + (message.DisplayContent?.Length ?? 0));
+            used = chars / 4;
+        }
+        var fraction = limit is > 0 ? Math.Clamp((double)used / limit.Value, 0, 1) : 0;
+        var color = fraction >= 0.9 ? "#B04637" : fraction >= 0.7 ? "#C08A2E" : "#5E8C2C";
+        ContextRingProgress.Stroke = ThemeManager.BrushFor(color);
+        ContextRingProgress.IsVisible = fraction > 0.001;
+        const double ringCenter = 9;
+        const double ringRadius = 7.75;
+        var clamped = Math.Min(0.999, fraction);
+        var angle = Math.Max(0.02, 2 * Math.PI * clamped);
+        var geometry = new StreamGeometry();
+        using (var context = geometry.Open())
+        {
+            var start = new Point(ringCenter, ringCenter - ringRadius);
+            var end = new Point(ringCenter + ringRadius * Math.Sin(angle), ringCenter - ringRadius * Math.Cos(angle));
+            context.BeginFigure(start, false);
+            context.ArcTo(end, new Size(ringRadius, ringRadius), 0, clamped > 0.5, SweepDirection.Clockwise);
+        }
+        ContextRingProgress.Data = geometry;
+        if (ContextUsageText is not null) ContextUsageText.Text = $"{used:N0} tok";
+        var summary = limit is > 0
+            ? $"{used:N0} / {limit.Value:N0} tok ({fraction:P0})"
+            : $"użyto {used:N0} tok · limit: domyślny Ollama (nieznany)";
+        ToolTip.SetTip(ContextRingHost, $"Kontekst rozmowy\n{summary}");
     }
 
     private Geometry? TryGetGeometry(string key)
         => Resources.TryGetResource(key, null, out var value) && value is Geometry geometry ? geometry : null;
+
+    private static bool HasValidFolder(ChatSession chat) =>
+        !string.IsNullOrWhiteSpace(chat.FolderPath) && Directory.Exists(chat.FolderPath);
+
+    private void RefreshToolsAvailability()
+    {
+        var key = ModelPicker.SelectedKey;
+        var supportsTools = !string.IsNullOrWhiteSpace(key) &&
+                            _capabilitiesByModel.TryGetValue(key, out var capabilities) &&
+                            capabilities.Contains("tools");
+        var hasFolder = HasValidFolder(_activeChat);
+        ToolsToggle.IsEnabled = supportsTools && hasFolder;
+        ToolsLabel.Foreground = ThemeManager.BrushFor(supportsTools && hasFolder ? "#1B1B16" : "#B3B1A2");
+        ToolTip.SetTip(ToolsToggle, !supportsTools
+            ? "Wybrany model nie zgłasza obsługi narzędzi, więc Tools jest wyłączony."
+            : !hasFolder
+                ? "Najpierw wybierz folder (Otwórz folder), aby korzystać z narzędzi plikowych."
+                : "Narzędzia plikowe: odczyt, zapis, edycja i usuwanie w wybranym folderze.");
+    }
+
+    private void UpdateFolderUi()
+    {
+        _updatingFolderUi = true;
+        try
+        {
+            var folder = _activeChat.FolderPath;
+            var hasPath = !string.IsNullOrWhiteSpace(folder);
+            FolderBar.IsVisible = hasPath;
+            if (hasPath)
+            {
+                var valid = HasValidFolder(_activeChat);
+                FolderPathText.Text = valid ? folder : $"{folder} (brak folderu)";
+                ToolTip.SetTip(FolderPathText, folder);
+                ToolTip.SetTip(FolderPathButton, valid ? $"Otwórz folder w Eksploratorze plików:\n{folder}" : "Folder nie istnieje na dysku");
+                var isFull = string.Equals(_activeChat.FolderAccess, "full", StringComparison.OrdinalIgnoreCase);
+                AccessModeToggle.IsChecked = isFull;
+                AccessModeToggle.IsEnabled = valid;
+                AccessModeToggle.Classes.Set("danger", isFull);
+                AccessModeLabel.Classes.Set("danger", isFull);
+                AccessModeLabel.Text = isFull ? "Pełny dostęp" : "Ograniczony";
+                RagToggle.IsChecked = _activeChat.RagEnabled;
+                RagToggle.IsEnabled = valid;
+            }
+            ToolsToggle.IsChecked = _activeChat.ToolsEnabled && HasValidFolder(_activeChat);
+            _updatingFolderUi = false;
+            RefreshToolsAvailability();
+        }
+        finally
+        {
+            _updatingFolderUi = false;
+        }
+        UpdateQueueUi();
+        UpdateMessagesBottomPadding();
+    }
+
+    private async void OpenFolderInExplorer_Click(object? sender, RoutedEventArgs e)
+    {
+        var folder = _activeChat.FolderPath;
+        if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
+        {
+            await DialogService.ShowAsync(this, $"Folder nie istnieje na dysku:\n{folder}", "Otwórz folder");
+            return;
+        }
+        try
+        {
+            PlatformServices.OpenFolder(folder);
+        }
+        catch (Exception exception)
+        {
+            await DialogService.ShowAsync(this, $"Nie udało się otworzyć folderu w Eksploratorze plików. {exception.Message}", "Otwórz folder");
+        }
+    }
+
+    private async void OpenFolder_Click(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+            {
+                Title = "Wybierz folder dla modelu",
+                AllowMultiple = false
+            });
+            var path = folders.FirstOrDefault()?.TryGetLocalPath();
+            if (string.IsNullOrWhiteSpace(path)) return;
+
+            var choice = await DialogService.ChooseAsync(
+                this,
+                "Dostęp do folderu",
+                $"Folder: {path}\n\nPełny dostęp: model może czytać, tworzyć i edytować pliki bez pytania (usuwanie zawsze wymaga potwierdzenia).\nOgraniczony: odczyt bez pytania, ale każdy zapis, edycja, usunięcie oraz wysłanie kolejnego promptu z kolejki wymaga zgody.",
+                "Pełny dostęp",
+                "Ograniczony");
+            if (choice is null) return;
+
+            _activeChat.FolderPath = Path.GetFullPath(path);
+            _activeChat.FolderAccess = choice == "primary" ? "full" : "restricted";
+            _activeChat.ToolsEnabled = true;
+            _activeChat.RagEnabled = true;
+            _activeChat.UpdatedAt = DateTimeOffset.Now;
+            UpdateFolderUi();
+            if (!_isPrivateMode) await SaveChatsAsync();
+        }
+        catch (Exception exception)
+        {
+            await DialogService.ShowAsync(this, exception.Message, "Folder");
+        }
+    }
+
+    private void OnAccessModeToggleChanged()
+    {
+        if (_updatingFolderUi) return;
+        if (!HasValidFolder(_activeChat))
+        {
+            _updatingFolderUi = true;
+            AccessModeToggle.IsChecked = false;
+            _updatingFolderUi = false;
+            return;
+        }
+        _activeChat.FolderAccess = AccessModeToggle.IsChecked == true ? "full" : "restricted";
+        _activeChat.UpdatedAt = DateTimeOffset.Now;
+        UpdateFolderUi();
+        if (!_isPrivateMode) _ = SaveChatsAsync();
+    }
+
+    private void OnToolsToggleChanged()
+    {
+        if (_updatingFolderUi) return;
+        if (!HasValidFolder(_activeChat))
+        {
+            _updatingFolderUi = true;
+            ToolsToggle.IsChecked = false;
+            _updatingFolderUi = false;
+            return;
+        }
+        _activeChat.ToolsEnabled = ToolsToggle.IsChecked == true;
+    }
+
+    private void OnRagToggleChanged()
+    {
+        if (_updatingFolderUi) return;
+        if (!HasValidFolder(_activeChat))
+        {
+            _updatingFolderUi = true;
+            RagToggle.IsChecked = false;
+            _updatingFolderUi = false;
+            return;
+        }
+        _activeChat.RagEnabled = RagToggle.IsChecked == true;
+    }
+
+    private List<QueuedPrompt> QueueFor(ChatSession chat)
+    {
+        if (!_queuedPrompts.TryGetValue(chat.Id, out var queue))
+        {
+            queue = [];
+            _queuedPrompts[chat.Id] = queue;
+        }
+        return queue;
+    }
+
+    private void RefreshAttachmentLabel()
+    {
+        AttachmentLabel.Text = _attachments.Count == 0
+            ? string.Empty
+            : _attachments.Count == 1
+                ? _attachments[0].Name
+                : $"{_attachments.Count} załączniki: {string.Join(", ", _attachments.Select(file => file.Name))}";
+        AttachmentLabel.IsVisible = _attachments.Count > 0;
+    }
+
+    private void EnqueueCurrentInput()
+    {
+        var text = (MessageInput.Text ?? string.Empty).Trim();
+        var attachments = _attachments.ToList();
+        if (text.Length == 0 && attachments.Count == 0) return;
+        QueueFor(_activeChat).Add(new QueuedPrompt(text, attachments));
+        MessageInput.Clear();
+        _attachments.Clear();
+        RefreshAttachmentLabel();
+        UpdateQueueUi();
+    }
+
+    private Button CreateQueueIconButton(Avalonia.Controls.Shapes.Path icon, string tip)
+    {
+        var button = new Button { Content = icon, Width = 26, Height = 24, Padding = new Thickness(0) };
+        button.Classes.Add("composerAction");
+        ToolTip.SetTip(button, tip);
+        return button;
+    }
+
+    private void UpdateQueueUi()
+    {
+        QueuePanel.Children.Clear();
+        var queue = _queuedPrompts.GetValueOrDefault(_activeChat.Id);
+        if (queue is null || queue.Count == 0)
+        {
+            QueuePanel.IsVisible = false;
+            _queueExpanded = true;
+            UpdateMessagesBottomPadding();
+            return;
+        }
+
+        QueuePanel.IsVisible = true;
+        if (!_queueExpanded)
+        {
+            // Zwinięta kolejka: trzecia pływająca pigułka z licznikiem.
+            var pill = new Button
+            {
+                Content = $"Kolejka ({queue.Count})  ▸", FontSize = 11.5, FontWeight = FontWeight.SemiBold,
+                Foreground = ThemeManager.BrushFor("#1B1B16"), Background = ThemeManager.BrushFor("#F2F1EA"),
+                BorderBrush = ThemeManager.BrushFor("#DEDCCF"), BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(12), Padding = new Thickness(8, 3),
+                HorizontalAlignment = HorizontalAlignment.Right, Opacity = 0.94
+            };
+            ToolTip.SetTip(pill, "Rozwiń kolejkę promptów");
+            pill.Click += (_, _) => { _queueExpanded = true; UpdateQueueUi(); };
+            QueuePanel.Children.Add(pill);
+            UpdateMessagesBottomPadding();
+            return;
+        }
+
+        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        var title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+        title.Children.Add(new TextBlock
+        {
+            Text = $"Kolejka ({queue.Count})", FontSize = 12, FontWeight = FontWeight.Bold,
+            Foreground = ThemeManager.BrushFor("#5E8C2C"), VerticalAlignment = VerticalAlignment.Center
+        });
+        if (_queuePaused)
+        {
+            var resume = new Button { Content = "Wyślij kolejkę", FontSize = 12, Padding = new Thickness(8, 3) };
+            resume.Classes.Add("ghost");
+            resume.Click += async (_, _) =>
+            {
+                _queuePaused = false;
+                UpdateQueueUi();
+                await TryProcessNextQueuedAsync();
+            };
+            title.Children.Add(resume);
+        }
+        header.Children.Add(title);
+        var collapse = new Button { Content = "Zwiń ▴", FontSize = 11, Padding = new Thickness(8, 3) };
+        collapse.Classes.Add("composerAction");
+        ToolTip.SetTip(collapse, "Zwiń kolejkę do pigułki z licznikiem");
+        collapse.Click += (_, _) => { _queueExpanded = false; UpdateQueueUi(); };
+        Grid.SetColumn(collapse, 1);
+        header.Children.Add(collapse);
+        QueuePanel.Children.Add(header);
+
+        for (var index = 0; index < queue.Count; index++)
+        {
+            var itemIndex = index;
+            var item = queue[index];
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto") };
+            var textStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 1 };
+            textStack.Children.Add(new TextBlock
+            {
+                Text = item.Text, FontSize = 12, Foreground = ThemeManager.BrushFor("#3A3A33"),
+                TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1, VerticalAlignment = VerticalAlignment.Center
+            });
+            if (item.Attachments.Count > 0)
+            {
+                textStack.Children.Add(new TextBlock
+                {
+                    Text = $"Załączniki ({item.Attachments.Count}): {string.Join(", ", item.Attachments.Select(file => file.Name))}",
+                    FontSize = 11, Foreground = ThemeManager.BrushFor("#7A7A6E"), TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1
+                });
+            }
+            row.Children.Add(textStack);
+
+            var editIcon = new Avalonia.Controls.Shapes.Path
+            {
+                Width = 13, Height = 13, Stretch = Stretch.Uniform, Stroke = ThemeManager.BrushFor("#5A5A4E"),
+                StrokeThickness = 1.6, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round, Data = TryGetGeometry("IconCapInsert")
+            };
+            var edit = CreateQueueIconButton(editIcon, "Edytuj prompt w kolejce");
+            edit.Click += async (_, _) =>
+            {
+                var edited = await DialogService.PromptAsync(this, "Edytuj prompt w kolejce", item.Text);
+                if (edited is null) return;
+                edited = edited.Trim();
+                if (edited.Length == 0 && item.Attachments.Count == 0) return;
+                if (itemIndex < queue.Count) queue[itemIndex] = item with { Text = edited };
+                UpdateQueueUi();
+            };
+            Grid.SetColumn(edit, 1);
+            row.Children.Add(edit);
+
+            var deleteIcon = new Avalonia.Controls.Shapes.Path
+            {
+                Width = 13, Height = 13, Stretch = Stretch.Uniform, Stroke = ThemeManager.BrushFor("#5A5A4E"),
+                StrokeThickness = 1.6, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round, Data = TryGetGeometry("IconClose")
+            };
+            var remove = CreateQueueIconButton(deleteIcon, "Usuń z kolejki");
+            remove.Click += (_, _) =>
+            {
+                if (itemIndex < queue.Count) queue.RemoveAt(itemIndex);
+                UpdateQueueUi();
+            };
+            Grid.SetColumn(remove, 2);
+            row.Children.Add(remove);
+
+            QueuePanel.Children.Add(new Border
+            {
+                Background = ThemeManager.BrushFor("#F2F1EA"), BorderBrush = ThemeManager.BrushFor("#DEDCCF"),
+                BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9),
+                Padding = new Thickness(9, 5), Opacity = 0.95, Child = row
+            });
+        }
+        UpdateMessagesBottomPadding();
+    }
+
+    private async Task TryProcessNextQueuedAsync()
+    {
+        if (_isBusy || _queuePaused) return;
+        var chat = _activeChat;
+        if (!_queuedPrompts.TryGetValue(chat.Id, out var queue) || queue.Count == 0) return;
+        if (string.Equals(chat.FolderAccess, "restricted", StringComparison.OrdinalIgnoreCase) && HasValidFolder(chat))
+        {
+            var attachmentNote = queue[0].Attachments.Count > 0
+                ? $"\nZałączniki: {string.Join(", ", queue[0].Attachments.Select(file => file.Name))}" : string.Empty;
+            var proceed = await DialogService.ConfirmAsync(this, $"Wysłać kolejny prompt z kolejki?\n\n{queue[0].Text}{attachmentNote}", "Kolejka promptów");
+            if (!proceed)
+            {
+                _queuePaused = true;
+                UpdateQueueUi();
+                return;
+            }
+        }
+        var next = queue[0];
+        queue.RemoveAt(0);
+        UpdateQueueUi();
+        if (!IsActiveChat(chat)) return;
+        MessageInput.Text = next.Text;
+        _attachments.Clear();
+        _attachments.AddRange(next.Attachments);
+        RefreshAttachmentLabel();
+        await SendCurrentMessageAsync();
+    }
 
     private async void MessageInput_PreviewKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter && !e.KeyModifiers.HasFlag(KeyModifiers.Shift))
         {
             e.Handled = true;
+            if (e.KeyModifiers.HasFlag(KeyModifiers.Control) && _isBusy)
+            {
+                EnqueueCurrentInput();
+                return;
+            }
             await SendCurrentMessageAsync();
         }
     }
 
-    private async Task SendCurrentMessageAsync()
+    private async Task SendCurrentMessageAsync(ChatMessage? resendMessage = null)
     {
         if (_isBusy)
         {
             return;
         }
 
+        _queuePaused = false;
         var chat = _activeChat;
         var privateMode = _isPrivateMode;
-        var text = (MessageInput.Text ?? string.Empty).Trim();
-        if (string.IsNullOrWhiteSpace(text) && _attachments.Count == 0)
+        var text = resendMessage is null
+            ? (MessageInput.Text ?? string.Empty).Trim()
+            : (resendMessage.DisplayContent ?? resendMessage.Content).Trim();
+        if (resendMessage is null && string.IsNullOrWhiteSpace(text) && _attachments.Count == 0)
         {
             MessageInput.Focus();
             return;
         }
 
-        if (ModelPicker.SelectedItem is not string model || string.IsNullOrWhiteSpace(model))
+        var modelChoice = ModelPicker.SelectedChoice;
+        if (modelChoice is null || string.IsNullOrWhiteSpace(modelChoice.Model) ||
+            !Guid.TryParseExact(modelChoice.ProfileId, "N", out var modelProfileId) ||
+            _settings.FindProfile(modelProfileId) is not { } modelProfile)
         {
             WelcomeDescription.Text = "Nie ma dostępnego modelu. Sprawdź, czy Ollama działa i czy pobrano co najmniej jeden model.";
-            ModelPicker.Focus();
+            ModelPicker.FocusTrigger();
             return;
         }
+        var model = modelChoice.Model;
+        var modelKey = modelChoice.Key;
 
         Uri endpoint;
         try
         {
-            endpoint = GetBaseAddress();
+            endpoint = GetBaseAddressFor(modelProfile);
         }
         catch (Exception exception)
         {
             ShowConnectionError(exception);
             return;
         }
+        var client = ClientFor(modelProfile);
 
-        var attachments = _attachments.ToArray();
+        chat.LastModel = model;
+        chat.LastProfileId = modelProfile.Id;
+        var attachments = resendMessage is null ? _attachments.ToArray() : Array.Empty<SelectedAttachment>();
         var thinkingEnabled = ThinkingToggle.IsChecked == true;
         var webSearchEnabled = WebSearchToggle.IsChecked == true;
         var firstMessage = chat.Messages.Count == 0;
@@ -973,6 +2430,7 @@ public partial class MainWindow : Window
         };
         var responseMessageIndex = -1;
         var userMessageAdded = false;
+        ChatStats? responseStats = null;
         var responseCompleted = false;
         var token = generation.Token;
         var visibleText = string.IsNullOrWhiteSpace(text) ? "Przeanalizuj załączone pliki." : text;
@@ -983,8 +2441,8 @@ public partial class MainWindow : Window
 
             await RefreshSelectedModelCapabilitiesAsync(token);
             token.ThrowIfCancellationRequested();
-            _capabilitiesByModel.TryGetValue(model, out var selectedCapabilities);
-            if (thinkingEnabled && (_unsupportedThinkingModels.Contains(model) || selectedCapabilities?.Contains("thinking") != true))
+            _capabilitiesByModel.TryGetValue(modelKey, out var selectedCapabilities);
+            if (thinkingEnabled && (_unsupportedThinkingModels.Contains(modelKey) || selectedCapabilities?.Contains("thinking") != true))
             {
                 await DialogService.ShowAsync(this, $"Model „{model}” nie zgłasza obsługi Thinking. Wyłącz tę opcję albo wybierz model z aktywną ikoną Thinking.", "Thinking niedostępne");
                 return;
@@ -997,7 +2455,7 @@ public partial class MainWindow : Window
             }
 
             var imageAttachments = attachments.Where(attachment => attachment.IsImage).ToArray();
-            if (imageAttachments.Length > 0)
+            if (imageAttachments.Length > 0 || resendMessage?.Images is { Count: > 0 })
             {
                 if (selectedCapabilities?.Contains("vision") != true)
                 {
@@ -1007,36 +2465,54 @@ public partial class MainWindow : Window
                 }
             }
 
-            var images = new List<string>();
-            var prompt = visibleText;
-            foreach (var attachment in attachments)
+            var folderToolsAvailable = HasValidFolder(chat) && _activeChat.ToolsEnabled;
+            if (_activeChat.ToolsEnabled && selectedCapabilities?.Contains("tools") != true)
             {
-                token.ThrowIfCancellationRequested();
-                if (attachment.IsImage)
-                {
-                    var bytes = await File.ReadAllBytesAsync(attachment.Path, token);
-                    images.Add(Convert.ToBase64String(bytes));
-                }
-                else if (attachment.IsPdf)
-                {
-                    var fileContent = await ExtractPdfTextAsync(attachment.Path, token);
-                    if (string.IsNullOrWhiteSpace(fileContent))
-                    {
-                        throw new InvalidOperationException($"Nie udało się odczytać tekstu z pliku „{attachment.Name}”. Dokument może być pusty albo jego skan ma zbyt niską jakość.");
-                    }
-                    prompt += $"\n\n--- Tekst z PDF: {attachment.Name} ---\n{fileContent}\n--- Koniec PDF ---";
-                }
-                else
-                {
-                    var fileContent = await File.ReadAllTextAsync(attachment.Path, token);
-                    prompt += $"\n\n--- Załącznik: {attachment.Name} ---\n{fileContent}\n--- Koniec załącznika ---";
-                }
+                await DialogService.ShowAsync(this, $"Model „{model}” nie zgłasza obsługi narzędzi. Wyłącz opcję Tools albo wybierz model z aktywną ikoną Tools.", "Tools niedostępne");
+                return;
             }
 
-            var displayText = attachments.Length == 0
-                ? visibleText
-                : $"{visibleText}\n\nZałączniki: {string.Join(", ", attachments.Select(attachment => attachment.Name))}";
-            var userMessage = new ChatMessage("user", prompt, images, displayText);
+            var images = resendMessage?.Images?.ToList() ?? [];
+            var prompt = visibleText;
+            if (resendMessage is null)
+            {
+                foreach (var attachment in attachments)
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (attachment.IsImage)
+                    {
+                        var bytes = await File.ReadAllBytesAsync(attachment.Path, token);
+                        images.Add(Convert.ToBase64String(bytes));
+                    }
+                    else if (attachment.IsPdf)
+                    {
+                        var fileContent = await ExtractPdfTextAsync(attachment.Path, token);
+                        if (string.IsNullOrWhiteSpace(fileContent))
+                        {
+                            throw new InvalidOperationException($"Nie udało się odczytać tekstu z pliku „{attachment.Name}”. Dokument może być pusty albo jego skan ma zbyt niską jakość.");
+                        }
+                        prompt += $"\n\n--- Tekst z PDF: {attachment.Name} ---\n{fileContent}\n--- Koniec PDF ---";
+                    }
+                    else
+                    {
+                        var fileContent = await File.ReadAllTextAsync(attachment.Path, token);
+                        prompt += $"\n\n--- Załącznik: {attachment.Name} ---\n{fileContent}\n--- Koniec załącznika ---";
+                    }
+                }
+            }
+            else
+            {
+                prompt = resendMessage.Content;
+            }
+
+            var displayText = resendMessage is not null
+                ? resendMessage.DisplayContent ?? visibleText
+                : attachments.Length == 0
+                    ? visibleText
+                    : $"{visibleText}\n\nZałączniki: {string.Join(", ", attachments.Select(attachment => attachment.Name))}";
+            var userMessage = resendMessage is null
+                ? new ChatMessage("user", prompt, images, displayText, DateTimeOffset.Now)
+                : resendMessage with { Content = prompt, Images = images.Count > 0 ? images : null, DisplayContent = displayText, CreatedAt = DateTimeOffset.Now };
             if (!privateMode) EnsureChatInHistory(chat);
             chat.Messages.Add(userMessage);
             userMessageAdded = true;
@@ -1052,29 +2528,99 @@ public partial class MainWindow : Window
 
             if (IsActiveChat(chat))
             {
-                SetTranscriptSelectionMode(false);
-                RenderChatMessages(chat);
+                        RenderChatMessages(chat);
                 MessageInput.Clear();
+                _attachments.Clear();
+                RefreshAttachmentLabel();
                 if (!privateMode) ChatHistoryList.SelectedItem = chat;
                 await Dispatcher.UIThread.InvokeAsync(() => MessagesScroll.ScrollToEnd(), DispatcherPriority.Background);
                 SetConnectionState(ConnectionState.Connecting, "Oczekiwanie na odpowiedź modelu…");
             }
 
-            var response = await _ollama.ChatAsync(
+            var extraContext = string.Empty;
+            if (chat.RagEnabled && !string.IsNullOrWhiteSpace(visibleText) &&
+                (HasValidFolder(chat) || attachments.Length > 0))
+            {
+                if (IsActiveChat(chat)) SetConnectionState(ConnectionState.Connecting, "Przeszukuję dokumenty (RAG)…");
+                var embeddingChoice = _availableModels.FirstOrDefault(choice =>
+                    string.Equals(choice.ProfileId, modelProfile.Id.ToString("N"), StringComparison.OrdinalIgnoreCase) &&
+                    _capabilitiesByModel.TryGetValue(choice.Key, out var embeddingCapabilities) &&
+                    embeddingCapabilities.Contains("embedding"));
+                var embeddingModel = embeddingChoice?.Model;
+                Func<IReadOnlyList<string>, Task<IReadOnlyList<float[]>>>? embed = string.IsNullOrWhiteSpace(embeddingModel)
+                    ? null
+                    : inputs => client.EmbedAsync(endpoint, embeddingModel, inputs, token);
+                extraContext = await RagService.BuildContextAsync(chat.FolderPath, attachments, visibleText, token, embed, embeddingModel);
+            }
+
+            // Zarządzanie kontekstem: gdy historia przekracza budżet, streszczamy/przycinamy najstarsze wiadomości.
+            var resolvedOptions = _settings.ResolveModelOptions(modelProfile.Id, model);
+            var effectiveLimit = resolvedOptions.NumCtx ?? (_contextLengths.TryGetValue(modelKey, out var modelContextLength) ? modelContextLength : null);
+            var summaryContext = string.Empty;
+            if (effectiveLimit is > 0 && requestMessages.Length > 4)
+            {
+                var budget = Math.Max(256, (int)(effectiveLimit.Value * 0.75));
+                long estimate = requestMessages.Sum(message => (message.Content?.Length ?? 0) / 4L + (message.Images?.Count ?? 0) * 256L);
+                if (estimate > budget)
+                {
+                    var keep = Math.Min(6, requestMessages.Length - 1);
+                    var olderCount = requestMessages.Length - keep;
+                    var summary = chat.SummarizedMessageCount == olderCount ? chat.ContextSummary : null;
+                    if (string.IsNullOrWhiteSpace(summary))
+                    {
+                        var raw = string.Join("\n\n", chat.Messages.Take(olderCount).Select(message =>
+                            $"{(message.Role == "user" ? UserDisplayName : "Asystent")}: {message.Content}"));
+                        if (raw.Length > 12000) raw = raw[^12000..];
+                        try
+                        {
+                            summary = (await client.ChatAsync(
+                                endpoint,
+                                model,
+                                [new ChatMessage("user", "Streść poniższą rozmowę zwięźle po polsku, zachowując kluczowe fakty, ustalenia i kontekst:\n\n" + raw)],
+                                false, false, false, null, null, token,
+                                options: _settings.BuildOllamaOptions(modelProfile.Id, model))).Trim();
+                        }
+                        catch (OperationCanceledException) { throw; }
+                        catch { summary = null; }
+                    }
+                    chat.ContextSummary = string.IsNullOrWhiteSpace(summary) ? null : summary;
+                    chat.SummarizedMessageCount = olderCount;
+                    if (!string.IsNullOrWhiteSpace(summary)) summaryContext = "Streszczenie wcześniejszej rozmowy:\n" + summary;
+                    requestMessages = requestMessages.Skip(olderCount).ToArray();
+                }
+            }
+            if (!string.IsNullOrWhiteSpace(summaryContext))
+                extraContext = string.IsNullOrWhiteSpace(extraContext) ? summaryContext : extraContext + "\n\n" + summaryContext;
+
+            FolderToolService? folderTools = null;
+            if (folderToolsAvailable && HasValidFolder(chat))
+            {
+                folderTools = new FolderToolService(
+                    chat.FolderPath!,
+                    string.Equals(chat.FolderAccess, "full", StringComparison.OrdinalIgnoreCase),
+                    (title, message) => DialogService.ConfirmAsync(this, message, title));
+            }
+
+            var response = await client.ChatAsync(
                 endpoint,
                 model,
                 requestMessages,
                 thinkingEnabled,
                 webSearchEnabled,
+                folderTools is not null,
+                folderTools is null ? null : (name, arguments, ct) => folderTools.ExecuteAsync(name, arguments, ct),
+                extraContext,
                 token,
                 update =>
                 {
                     _streamingResponses[chat.Id] = update;
                     chat.Messages[responseMessageIndex] = new ChatMessage("assistant", update.MessageText);
-                });
+                },
+                stats => responseStats = stats,
+                _settings.BuildOllamaOptions(modelProfile.Id, model));
             streamTimer.Stop();
             _streamingResponses.Remove(chat.Id);
-            chat.Messages[responseMessageIndex] = new ChatMessage("assistant", response);
+            chat.Messages[responseMessageIndex] = new ChatMessage("assistant", response, null, null, DateTimeOffset.Now, responseStats);
             responseCompleted = true;
             chat.UpdatedAt = DateTimeOffset.Now;
             if (IsActiveChat(chat))
@@ -1082,13 +2628,10 @@ public partial class MainWindow : Window
                 RenderChatMessages(chat);
             }
             if (firstMessage && !privateMode)
-                await GenerateChatTitleAsync(chat, endpoint, model, text, attachments, token);
+                await GenerateChatTitleAsync(chat, client, endpoint, model, text, attachments, token);
             if (!privateMode) await SaveChatsAsync();
             if (IsActiveChat(chat))
             {
-                _attachments.Clear();
-                AttachmentLabel.Text = string.Empty;
-                AttachmentLabel.IsVisible = false;
                 SetConnectionState(ConnectionState.Connected);
             }
         }
@@ -1099,7 +2642,7 @@ public partial class MainWindow : Window
                 var partial = _streamingResponses.GetValueOrDefault(chat.Id)?.MessageText;
                 _streamingResponses.Remove(chat.Id);
                 chat.Messages[responseMessageIndex] = new ChatMessage("assistant", string.IsNullOrWhiteSpace(partial)
-                    ? "Generowanie zostało zatrzymane." : partial + "\n\n[Generowanie zostało zatrzymane.]");
+                    ? "Generowanie zostało zatrzymane." : partial + "\n\n[Generowanie zostało zatrzymane.]", null, null, DateTimeOffset.Now);
                 if (IsActiveChat(chat)) RenderChatMessages(chat);
                 if (!privateMode) await SaveChatsAsync();
             }
@@ -1115,11 +2658,11 @@ public partial class MainWindow : Window
                 var partial = _streamingResponses.GetValueOrDefault(chat.Id)?.MessageText
                     ?? (responseCompleted ? chat.Messages[responseMessageIndex].Content : null);
                 _streamingResponses.Remove(chat.Id);
-                chat.Messages[responseMessageIndex] = new ChatMessage("assistant", string.IsNullOrWhiteSpace(partial) ? error : partial + "\n\n" + error);
+                chat.Messages[responseMessageIndex] = new ChatMessage("assistant", string.IsNullOrWhiteSpace(partial) ? error : partial + "\n\n" + error, null, null, DateTimeOffset.Now);
             }
             else
             {
-                chat.Messages.Add(new ChatMessage("assistant", error));
+                chat.Messages.Add(new ChatMessage("assistant", error, null, null, DateTimeOffset.Now));
                 if (userMessageAdded) responseMessageIndex = chat.Messages.Count - 1;
             }
             if (IsActiveChat(chat))
@@ -1143,72 +2686,128 @@ public partial class MainWindow : Window
             if (IsActiveChat(chat))
             {
                 UpdateBusyState();
+                UpdateQueueUi();
                 MessageInput.Focus();
             }
+            Dispatcher.UIThread.Post(() => _ = TryProcessNextQueuedAsync());
         }
     }
 
     private static Task<string> ExtractPdfTextAsync(string path, CancellationToken token)
         => PdfAttachmentService.ExtractPdfTextAsync(path, token);
 
-    private void Window_PreviewKeyDown(object? sender, KeyEventArgs e)
+    private string BuildConversationMarkdown(ChatSession chat)
     {
-        if (_isTranscriptSelectionMode || e.Key != Key.A || e.KeyModifiers != KeyModifiers.Control || MessageInput.IsKeyboardFocusWithin) return;
-        if (!MessagesScroll.IsPointerOver && !MessagesScroll.IsKeyboardFocusWithin) return;
-        CopyConversation();
-        e.Handled = true;
+        var lines = new List<string> { $"# {chat.Title}", string.Empty };
+        foreach (var message in chat.Messages)
+        {
+            var isUser = message.Role == "user";
+            var author = isUser ? UserDisplayName : "PromptLama";
+            var content = isUser ? message.DisplayContent ?? message.Content : message.Content;
+            lines.Add($"## {author}");
+            lines.Add(string.Empty);
+            lines.Add(content);
+            lines.Add(string.Empty);
+            lines.Add("---");
+            lines.Add(string.Empty);
+        }
+        return string.Join("\n", lines);
     }
 
-    private void CopyConversation_Click(object? sender, RoutedEventArgs e) => CopyConversation();
-
-    private void ToggleTranscriptSelection_Click(object? sender, RoutedEventArgs e)
+    private async Task ExportChatAsync(ChatSession chat)
     {
-        if (_conversation.Count == 0) return;
-        if (!_isTranscriptSelectionMode)
+        if (chat.Messages.Count == 0)
         {
-            SelectableTranscript.Text = BuildConversationTranscript();
-            _isTranscriptSelectionMode = true;
-            MessageList.IsVisible = false;
-            WelcomePanel.IsVisible = false;
-            SelectableTranscript.IsVisible = true;
-            TranscriptSelectionButton.Classes.Set("active", true);
-            ToolTip.SetTip(TranscriptSelectionButton, "Wróć do widoku wiadomości");
-            SelectableTranscript.Focus();
+            await DialogService.ShowAsync(this, "Brak wiadomości do eksportu.", "Eksport rozmowy");
             return;
         }
 
-        SetTranscriptSelectionMode(false);
-    }
-
-    private void SetTranscriptSelectionMode(bool enabled)
-    {
-        _isTranscriptSelectionMode = enabled;
-        SelectableTranscript.IsVisible = enabled;
-        TranscriptSelectionButton.Classes.Set("active", enabled);
-        ToolTip.SetTip(TranscriptSelectionButton, enabled ? "Wróć do widoku wiadomości" : "Pokaż rozmowę jako zwykły tekst");
-        if (enabled) return;
-        SelectableTranscript.Clear();
-        MessageList.IsVisible = _conversation.Count > 0;
-        WelcomePanel.IsVisible = !(_conversation.Count > 0);
-    }
-
-    private void CopyConversation()
-    {
-        if (_conversation.Count == 0)
+        var format = await DialogService.ChooseAsync(
+            this,
+            "Eksport rozmowy",
+            $"Rozmowa: {chat.Title}\n\nWybierz format pliku:\n• PDF — wyrenderowany dokument\n• Markdown — źródło tekstowe .md",
+            "PDF",
+            "Markdown");
+        if (format is null) return;
+        var isPdf = format == "primary";
+        var extension = isPdf ? "pdf" : "md";
+        var safeName = string.Join("_", chat.Title.Split(Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries)).Trim();
+        if (string.IsNullOrWhiteSpace(safeName)) safeName = "rozmowa";
+        try
         {
-            return;
+            var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = "Eksportuj rozmowę",
+                SuggestedFileName = $"{safeName}.{extension}",
+                DefaultExtension = extension,
+                FileTypeChoices = [isPdf
+                    ? new FilePickerFileType("PDF (*.pdf)") { Patterns = ["*.pdf"] }
+                    : new FilePickerFileType("Markdown (*.md)") { Patterns = ["*.md"] }]
+            });
+            var path = file?.TryGetLocalPath();
+            if (string.IsNullOrWhiteSpace(path)) return;
+            var markdown = BuildConversationMarkdown(chat);
+            if (isPdf) PdfExportService.ExportMarkdownToPdf(markdown, path);
+            else await File.WriteAllTextAsync(path, markdown);
+            await DialogService.ShowAsync(this, $"Zapisano rozmowę do pliku:\n{path}", "Eksport rozmowy");
         }
-
-        var transcript = BuildConversationTranscript();
-        if (!string.IsNullOrWhiteSpace(transcript)) _ = SetClipboardAsync(transcript);
+        catch (Exception exception)
+        {
+            await DialogService.ShowAsync(this, $"Nie udało się wyeksportować rozmowy: {exception.Message}", "Eksport rozmowy");
+        }
     }
 
-    private string BuildConversationTranscript() => string.Join(Environment.NewLine + Environment.NewLine, _conversation.Select(message =>
+    private async Task RegenerateResponseAsync(int assistantIndex)
     {
-        var author = message.Role == "user" ? UserDisplayName : "PromptLama";
-        var content = message.Role == "user" ? message.DisplayContent ?? message.Content : message.Content;
-        return $"{author}:\n{content}";
-    }));
+        if (_isBusy) return;
+        var chat = _activeChat;
+        if (assistantIndex < 0 || assistantIndex >= chat.Messages.Count || chat.Messages[assistantIndex].Role != "assistant") return;
+        var userIndex = assistantIndex - 1;
+        while (userIndex >= 0 && chat.Messages[userIndex].Role != "user") userIndex--;
+        if (userIndex < 0) return;
+        var userMessage = chat.Messages[userIndex];
+        chat.Messages.RemoveRange(userIndex, chat.Messages.Count - userIndex);
+        if (chat.SummarizedMessageCount > chat.Messages.Count)
+        {
+            chat.SummarizedMessageCount = 0;
+            chat.ContextSummary = null;
+        }
+        RenderChatMessages(chat);
+        await SendCurrentMessageAsync(userMessage);
+    }
+
+    private async Task EditAndResendAsync(int userIndex)
+    {
+        if (_isBusy) return;
+        var chat = _activeChat;
+        if (userIndex < 0 || userIndex >= chat.Messages.Count || chat.Messages[userIndex].Role != "user") return;
+        var user = chat.Messages[userIndex];
+        var edited = await DialogService.PromptAsync(this, "Edytuj wiadomość i wyślij ponownie", user.DisplayContent ?? user.Content, multiline: true);
+        if (edited is null || string.IsNullOrWhiteSpace(edited)) return;
+        var content = user.Content;
+        var contentMarker = content.IndexOf("\n\n--- ", StringComparison.Ordinal);
+        var contentSuffix = contentMarker >= 0 ? content[contentMarker..] : string.Empty;
+        var displaySuffix = string.Empty;
+        if (user.DisplayContent is { } display)
+        {
+            var displayMarker = display.IndexOf("\n\nZałączniki:", StringComparison.Ordinal);
+            if (displayMarker >= 0) displaySuffix = display[displayMarker..];
+        }
+        var updated = user with
+        {
+            Content = edited.Trim() + contentSuffix,
+            DisplayContent = edited.Trim() + displaySuffix,
+            CreatedAt = DateTimeOffset.Now
+        };
+        chat.Messages.RemoveRange(userIndex, chat.Messages.Count - userIndex);
+        if (chat.SummarizedMessageCount > chat.Messages.Count)
+        {
+            chat.SummarizedMessageCount = 0;
+            chat.ContextSummary = null;
+        }
+        RenderChatMessages(chat);
+        await SendCurrentMessageAsync(updated);
+    }
 
     private bool IsActiveChat(ChatSession chat) => _activeChat.Id == chat.Id;
 
@@ -1218,36 +2817,51 @@ public partial class MainWindow : Window
         _conversation.AddRange(chat.Messages);
         ChatTitle.Text = chat.Title;
         MessageList.Children.Clear();
-        foreach (var message in chat.Messages)
+        if (!string.IsNullOrWhiteSpace(chat.ContextSummary))
         {
+            var summaryText = CreateSelectableText(chat.ContextSummary, _isPrivateMode);
+            summaryText.FontSize = 12;
+            var summaryExpander = new Expander
+            {
+                Header = $"Wcześniejsza historia została streszczona ({chat.SummarizedMessageCount} wiadomości)",
+                Content = summaryText, FontSize = 12, Margin = new Thickness(0, 0, 0, 12),
+                Foreground = ThemeManager.BrushFor("#7A7A6E")
+            };
+            MessageList.Children.Add(summaryExpander);
+        }
+        string? lastUserPrompt = null;
+        for (var messageIndex = 0; messageIndex < chat.Messages.Count; messageIndex++)
+        {
+            var message = chat.Messages[messageIndex];
             var isUser = message.Role == "user";
-            var card = CreateMessageCard(isUser ? UserDisplayName : "PROMPTLAMA", message.DisplayContent ?? message.Content, isUser, _isPrivateMode);
-            if (ReferenceEquals(message, chat.Messages.LastOrDefault()) && !isUser && _streamingResponses.TryGetValue(chat.Id, out var update))
+            if (isUser) lastUserPrompt = message.DisplayContent ?? message.Content;
+            var fileCreation = !isUser && IsFileCreationRequest(lastUserPrompt);
+            var card = CreateMessageCard(isUser ? UserDisplayName : "PROMPTLAMA", message.DisplayContent ?? message.Content, isUser, _isPrivateMode, fileCreation, lastUserPrompt, message.CreatedAt, message.Stats, messageIndex, chat);
+            if (referenceLast(chat, messageIndex) && !isUser && _streamingResponses.TryGetValue(chat.Id, out var update))
                 UpdateStreamingMessageCard(card, update, _isPrivateMode);
             MessageList.Children.Add(card);
         }
+        bool referenceLast(ChatSession session, int index) => index == session.Messages.Count - 1;
 
         var hasMessages = chat.Messages.Count > 0;
         MessageList.IsVisible = hasMessages;
         WelcomePanel.IsVisible = !hasMessages;
         SetComposerMode(hasMessages);
-        TranscriptSelectionButton.IsEnabled = !_isBusy && hasMessages;
+        UpdateFolderUi();
+        UpdateContextRing();
     }
 
     private void UpdateBusyState()
     {
         var isBusy = _isBusy;
-        MessageInput.IsEnabled = !isBusy;
-        AttachFileButton.IsEnabled = !isBusy;
+        MessageInput.IsEnabled = true;
+        AttachFileButton.IsEnabled = true;
         SendButton.IsEnabled = true;
         SendIcon.IsVisible = !isBusy;
         StopIcon.IsVisible = isBusy;
         ToolTip.SetTip(SendButton, isBusy ? "Zatrzymaj generowanie" : "Wyślij wiadomość");
-        ModelPicker.IsHitTestVisible = !isBusy && !_isLoadingModels;
-        ModelPicker.Focusable = !isBusy && !_isLoadingModels;
+        ModelPicker.IsEnabled = !isBusy && !_isLoadingModels;
         NewChatButton.IsEnabled = true;
-        PrivateModeToggle.IsEnabled = true;
-        TranscriptSelectionButton.IsEnabled = !isBusy && _conversation.Count > 0;
     }
 
     private void EnsureChatInHistory(ChatSession chat)
@@ -1320,14 +2934,14 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task GenerateChatTitleAsync(ChatSession chat, Uri endpoint, string model, string prompt, IReadOnlyList<SelectedAttachment> attachments, CancellationToken cancellationToken)
+    private async Task GenerateChatTitleAsync(ChatSession chat, OllamaClient client, Uri endpoint, string model, string prompt, IReadOnlyList<SelectedAttachment> attachments, CancellationToken cancellationToken)
     {
         if (chat.IsManuallyNamed) return;
         var fallback = CreateFallbackTitle(prompt, attachments);
         var candidate = fallback;
         try
         {
-            var title = await _ollama.GenerateTitleAsync(endpoint, model, string.IsNullOrWhiteSpace(prompt) ? fallback : prompt, cancellationToken);
+            var title = await client.GenerateTitleAsync(endpoint, model, string.IsNullOrWhiteSpace(prompt) ? fallback : prompt, cancellationToken);
             title = Regex.Replace(title, @"\s+", " ").Trim();
             candidate = string.IsNullOrWhiteSpace(title) ? fallback : title.Length > 48 ? title[..48].TrimEnd() : title;
         }
@@ -1363,7 +2977,6 @@ public partial class MainWindow : Window
         {
             SetPrivateMode(false);
         }
-        SetTranscriptSelectionMode(false);
         _changingChatSelection = true;
         ChatHistoryList.SelectedItem = chat;
         _changingChatSelection = false;
@@ -1371,6 +2984,7 @@ public partial class MainWindow : Window
         _activeChat = chat;
         RenderChatMessages(chat);
         UpdateBusyState();
+        _ = ApplyModelForCurrentChatAsync();
         MessageInput.Clear();
         _attachments.Clear();
         AttachmentLabel.Text = string.Empty;
@@ -1380,21 +2994,44 @@ public partial class MainWindow : Window
 
     private void ChatHistoryMenu_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is not Button button || button.Tag is not ChatSession chat)
-        {
-            return;
-        }
+        if (sender is Button button && button.Tag is ChatSession chat)
+            OpenChatHistoryMenu(chat, button);
+        e.Handled = true;
+    }
 
+    private void OpenChatHistoryMenu(ChatSession chat, Control anchor)
+    {
         var menu = new ContextMenu();
-        var rename = new MenuItem { Header = "✎  Zmień nazwę" };
+        var export = new MenuItem { Header = "Eksportuj rozmowę… (MD/PDF)" };
+        export.Click += async (_, _) => await ExportChatAsync(chat);
+        var rename = new MenuItem { Header = "Zmień nazwę…" };
         rename.Click += (_, _) => RenameChat(chat);
         var delete = new MenuItem { Header = "Usuń rozmowę" };
         delete.Click += async (_, _) => await DeleteChatAsync(chat);
+        menu.Items.Add(export);
         menu.Items.Add(rename);
         menu.Items.Add(delete);
-        button.ContextMenu = menu;
-        menu.Open(button);
-        e.Handled = true;
+        anchor.ContextMenu = menu;
+        menu.Open(anchor);
+    }
+
+    private void ChatHistoryList_PointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.Pointer.Type == PointerType.Mouse) return;
+        var item = (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(true) as ListBoxItem;
+        if (item?.DataContext is not ChatSession chat) return;
+        CancelHistoryHold();
+        _historyHoldItem = item;
+        _historyHoldChat = chat;
+        _historyHoldTriggered = false;
+        _historyHoldTimer.Start();
+    }
+
+    private void CancelHistoryHold()
+    {
+        _historyHoldTimer.Stop();
+        _historyHoldItem = null;
+        _historyHoldChat = null;
     }
 
     private async void RenameChat(ChatSession chat)
@@ -1454,14 +3091,18 @@ public partial class MainWindow : Window
             view = new StreamingMessageView(privateMode);
             body.Content = view;
         }
+        var hasContent = !string.IsNullOrEmpty(update.Content) || !string.IsNullOrEmpty(update.Thinking);
+        if (content.Children[0] is Control header) header.IsVisible = hasContent;
+        card.Padding = hasContent ? new Thickness(16, 12, 16, 12) : new Thickness(13, 8, 13, 8);
+        card.MinWidth = hasContent ? 520 : 0;
         view.Update(update);
-        if (content.Children[0] is Grid header && header.Children.OfType<Button>().FirstOrDefault() is { } copy)
-            copy.Tag = update.MessageText;
+        card.Tag = update.MessageText;
     }
 
     private sealed class StreamingMessageView : StackPanel
     {
         private readonly TextBlock _status;
+        private readonly GeneratingDotsView _dots;
         private readonly SelectableTextBlock _thinking;
         private readonly Expander _thinkingSection;
         private readonly SelectableTextBlock _answer;
@@ -1471,16 +3112,18 @@ public partial class MainWindow : Window
             _status = new TextBlock
             {
                 FontSize = 12, Foreground = ThemeManager.BrushFor("#8E8E82"),
-                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8)
+                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8), IsVisible = false
             };
+            _dots = new GeneratingDotsView();
             _thinking = CreateSelectableText(string.Empty, privateMode);
             _thinking.FontSize = 12;
             _thinkingSection = new Expander
             {
                 Header = "Myślenie modelu", Content = _thinking, IsVisible = false,
-                Foreground = _status.Foreground, FontSize = 12, Margin = new Thickness(0, 0, 0, 10)
+                Foreground = ThemeManager.BrushFor("#8E8E82"), FontSize = 12, Margin = new Thickness(0, 0, 0, 10)
             };
             _answer = CreateSelectableText(string.Empty, privateMode);
+            Children.Add(_dots);
             Children.Add(_status);
             Children.Add(_thinkingSection);
             Children.Add(_answer);
@@ -1489,6 +3132,8 @@ public partial class MainWindow : Window
         public void Update(ChatStreamUpdate update)
         {
             _status.Text = update.Status;
+            var hasContent = !string.IsNullOrEmpty(update.Content) || !string.IsNullOrEmpty(update.Thinking);
+            _dots.IsVisible = !hasContent;
             if (!string.IsNullOrEmpty(update.Thinking))
             {
                 if (_thinkingSection.IsVisible != true)
@@ -1508,42 +3153,75 @@ public partial class MainWindow : Window
         }
     }
 
-    private Border CreateMessageCard(string author, string message, bool isUser, bool privateMode = false)
+    /// <summary>Trzy animowane kropki wskaźnika trwającego generowania (bez własnego tła/ramki).</summary>
+    private sealed class GeneratingDotsView : Border
     {
-        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 0, 0, 5) };
+        private readonly Avalonia.Threading.DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(110) };
+        private readonly Avalonia.Controls.Shapes.Ellipse[] _dots = new Avalonia.Controls.Shapes.Ellipse[3];
+        private int _tick;
+
+        public GeneratingDotsView()
+        {
+            Background = Brushes.Transparent;
+            BorderThickness = new Thickness(0);
+            Padding = new Thickness(0);
+            HorizontalAlignment = HorizontalAlignment.Left;
+            VerticalAlignment = VerticalAlignment.Center;
+            Margin = new Thickness(0, 0, 0, 2);
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, Height = 18, VerticalAlignment = VerticalAlignment.Center };
+            for (var index = 0; index < _dots.Length; index++)
+            {
+                var dot = new Avalonia.Controls.Shapes.Ellipse
+                {
+                    Width = 7, Height = 7, Fill = ThemeManager.BrushFor("#5E8C2C"),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    RenderTransform = new Avalonia.Media.TranslateTransform()
+                };
+                _dots[index] = dot;
+                row.Children.Add(dot);
+            }
+            Child = row;
+            _timer.Tick += (_, _) =>
+            {
+                _tick++;
+                for (var index = 0; index < _dots.Length; index++)
+                {
+                    var phase = (_tick + index * 2) % 6;
+                    var offset = phase switch { 1 => -4, 2 => -7, 3 => -4, _ => 0 };
+                    if (_dots[index].RenderTransform is Avalonia.Media.TranslateTransform transform) transform.Y = offset;
+                }
+            };
+        }
+
+        protected override void OnAttachedToVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
+        {
+            base.OnAttachedToVisualTree(e);
+            _timer.Start();
+        }
+
+        protected override void OnDetachedFromVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
+        {
+            _timer.Stop();
+            base.OnDetachedFromVisualTree(e);
+        }
+    }
+
+    private Border CreateMessageCard(string author, string message, bool isUser, bool privateMode = false, bool fileCreation = false, string? sourcePrompt = null, DateTimeOffset? createdAt = null, ChatStats? stats = null, int messageIndex = -1, ChatSession? chat = null)
+    {
+        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*"), Margin = new Thickness(0, 0, 0, 5) };
         header.Children.Add(new TextBlock
         {
             Text = author, FontSize = 11, FontWeight = FontWeight.Bold, LetterSpacing = 1, VerticalAlignment = VerticalAlignment.Center,
             Foreground = ThemeManager.BrushFor(isUser ? "#6F6F63" : "#5E8C2C")
         });
-        var modernCopyGeometry = ThemeManager.IsModern ? TryGetGeometry("IconCopyModern") : null;
-        var copyIcon = new Avalonia.Controls.Shapes.Path
-        {
-            Width = 16,
-            Height = 16,
-            Stretch = Stretch.Uniform,
-            Fill = modernCopyGeometry is null ? ThemeManager.BrushFor("#5E8C2C") : Brushes.Transparent,
-            Stroke = modernCopyGeometry is null ? null : ThemeManager.BrushFor("#5E8C2C"),
-            StrokeThickness = modernCopyGeometry is null ? 0 : 1.5,
-            StrokeLineCap = PenLineCap.Round,
-            StrokeJoin = PenLineJoin.Round,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        var copyGeometry = modernCopyGeometry ?? TryGetGeometry("IconCopy");
-        if (copyGeometry is not null) copyIcon.Data = copyGeometry;
-
-        var copy = new Button { Content = copyIcon, Tag = message, Width = 26, Height = 24, Padding = new Thickness(0) };
-        copy.Classes.Add("iconBtn");
-        ToolTip.SetTip(copy, "Kopiuj wiadomość");
-        copy.Click += CopyText_Click;
-        Grid.SetColumn(copy, 1);
-        header.Children.Add(copy);
         var content = new StackPanel();
         content.Children.Add(header);
-        content.Children.Add(new ContentControl { Content = BuildMessageBody(message, !isUser, privateMode), HorizontalContentAlignment = HorizontalAlignment.Stretch });
+        var body = BuildMessageBody(message, !isUser, privateMode, fileCreation, sourcePrompt);
+        content.Children.Add(new ContentControl { Content = body, HorizontalContentAlignment = HorizontalAlignment.Stretch });
+        var footer = BuildMessageFooter(isUser, createdAt, stats);
+        if (footer is not null) content.Children.Add(footer);
 
-        return new Border
+        var card = new Border
         {
             Background = ThemeManager.BrushFor(isUser ? "#EFF5E4" : "#F2F1EA"),
             BorderBrush = ThemeManager.BrushFor(isUser ? "#CBE59B" : "#DEDCCF"),
@@ -1551,15 +3229,119 @@ public partial class MainWindow : Window
             CornerRadius = new CornerRadius(8),
             Padding = new Thickness(16, 12, 16, 12),
             Child = content,
+            Tag = message,
             MaxWidth = isUser ? 660 : 820,
             MinWidth = isUser ? 0 : 520,
             HorizontalAlignment = isUser ? HorizontalAlignment.Right : HorizontalAlignment.Left,
             Margin = new Thickness(isUser ? 44 : 0, 0, isUser ? 0 : 44, 18)
         };
+        var copyItem = new MenuItem { Header = "Kopiuj wiadomość" };
+        copyItem.Click += async (_, _) => await SetClipboardAsync(card.Tag as string ?? string.Empty);
+        var menu = new ContextMenu { Items = { copyItem } };
+        if (chat is not null && messageIndex >= 0)
+        {
+            if (isUser)
+            {
+                var editItem = new MenuItem { Header = "Edytuj i wyślij ponownie…" };
+                var index = messageIndex;
+                editItem.Click += async (_, _) => await EditAndResendAsync(index);
+                menu.Items.Add(editItem);
+            }
+            else if (messageIndex == chat.Messages.Count - 1)
+            {
+                var regenerateItem = new MenuItem { Header = "Regeneruj odpowiedź" };
+                var index = messageIndex;
+                regenerateItem.Click += async (_, _) => await RegenerateResponseAsync(index);
+                menu.Items.Add(regenerateItem);
+            }
+        }
+        card.ContextMenu = menu;
+        return card;
     }
 
-    private Control BuildMessageBody(string message, bool isAssistant, bool privateMode)
-        => isAssistant ? MarkdownMessageRenderer.Create(message, privateMode, CreateCodeBlock) : CreateSelectableText(message, privateMode);
+    private Control? BuildMessageFooter(bool isUser, DateTimeOffset? createdAt, ChatStats? stats)
+    {
+        var showTime = _settings.ShowMessageTime && createdAt is not null;
+        var showStats = _settings.ShowMessageStats && !isUser && stats is not null;
+        if (!showTime && !showStats) return null;
+        var parts = new List<string>();
+        if (showTime && createdAt is { } when)
+        {
+            var local = when.ToLocalTime();
+            parts.Add(local.Date == DateTimeOffset.Now.Date
+                ? local.ToString("HH:mm")
+                : local.Date == DateTimeOffset.Now.Date.AddDays(-1)
+                    ? $"wczoraj {local:HH:mm}"
+                    : $"{local:dd.MM} {local:HH:mm}");
+        }
+        if (showStats && stats is { } messageStats)
+        {
+            if (messageStats.ResponseTokens is { } tokens) parts.Add($"{tokens} tok");
+            if (messageStats.TokensPerSecond is { } speed) parts.Add($"{speed:0.0} tok/s");
+        }
+        if (parts.Count == 0) return null;
+        var text = new TextBlock
+        {
+            Text = string.Join(" · ", parts), FontSize = 10.5,
+            Foreground = ThemeManager.BrushFor("#8E8E82"), HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(0, 4, 0, 0)
+        };
+        if (stats is not null && _settings.ShowMessageStatsTooltip)
+        {
+            var tip = new List<string>();
+            if (stats.PromptTokens is { } promptTokens) tip.Add($"tokeny promptu: {promptTokens}");
+            if (stats.ResponseTokens is { } responseTokens) tip.Add($"tokeny odpowiedzi: {responseTokens}");
+            if (stats.TokensPerSecond is { } tokensPerSecond) tip.Add($"prędkość: {tokensPerSecond:0.0} tok/s");
+            if (stats.LoadSeconds is { } load) tip.Add($"ładowanie modelu: {load:0.00} s");
+            if (stats.PromptSeconds is { } prompt) tip.Add($"analiza promptu: {prompt:0.00} s");
+            if (stats.EvalSeconds is { } eval) tip.Add($"generowanie: {eval:0.00} s");
+            if (stats.TotalSeconds is { } total) tip.Add($"łącznie: {total:0.00} s");
+            if (!string.IsNullOrWhiteSpace(stats.DoneReason)) tip.Add($"powód zakończenia: {stats.DoneReason}");
+            ToolTip.SetTip(text, string.Join(Environment.NewLine, tip));
+        }
+        return text;
+    }
+
+    private Control BuildMessageBody(string message, bool isAssistant, bool privateMode, bool fileCreation = false, string? sourcePrompt = null)
+    {
+        if (!isAssistant) return CreateSelectableText(message, privateMode);
+        var blockIndex = 0;
+        return MarkdownMessageRenderer.Create(message, privateMode, (language, code) =>
+        {
+            var fileName = fileCreation ? RequestedFileName(sourcePrompt, language, blockIndex++) : null;
+            return CreateCodeBlock(language, code, fileCreation, fileName);
+        });
+    }
+
+    private static bool IsFileCreationRequest(string? prompt)
+    {
+        if (string.IsNullOrWhiteSpace(prompt)) return false;
+        var text = prompt.ToLowerInvariant();
+        var showCode = text.Contains("pokaż kod") || text.Contains("pokaz kod") || text.Contains("wyświetl kod") || text.Contains("show code");
+        if (showCode) return false;
+        return text.Contains("utwórz plik") || text.Contains("stworz plik") || text.Contains("stwórz plik") ||
+               text.Contains("zapisz plik") || text.Contains("zapisz do pliku") || text.Contains("utwórz plik") ||
+               text.Contains("wygeneruj plik") || text.Contains("create file") || text.Contains("write file") ||
+               text.Contains("save file") || text.Contains("make a file");
+    }
+
+    private static string RequestedFileName(string? prompt, string language, int index)
+    {
+        var extension = ExtensionForLanguage(language);
+        if (!string.IsNullOrWhiteSpace(prompt))
+        {
+            var match = Regex.Match(prompt, @"([A-Za-z0-9_\-]+\.(?:cs|txt|md|json|xml|html|css|js|ts|py|sql|yaml|yml|xaml|sh))");
+            if (match.Success) return match.Groups[1].Value;
+        }
+        return index == 0 ? $"plik.{extension}" : $"plik{index + 1}.{extension}";
+    }
+
+    private static string ExtensionForLanguage(string language) => language.Trim().ToLowerInvariant() switch
+    {
+        "html" or "htm" => "html", "css" => "css", "cs" or "c#" or "csharp" => "cs", "xaml" => "xaml",
+        "js" or "javascript" => "js", "ts" or "typescript" => "ts", "json" => "json", "xml" => "xml",
+        "py" or "python" => "py", "sql" => "sql", "yaml" or "yml" => "yaml", "sh" or "bash" => "sh", _ => "txt"
+    };
 
     private static SelectableTextBlock CreateSelectableText(string text, bool privateMode = false) => new()
     {
@@ -1568,22 +3350,77 @@ public partial class MainWindow : Window
         FontSize = 14, LineHeight = 22, HorizontalAlignment = HorizontalAlignment.Stretch
     };
 
-    private Border CreateCodeBlock(string language, string code)
+    private Border CreateCodeBlock(string language, string code, bool collapsedAsFile = false, string? fileName = null)
     {
-        var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
-        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), Background = ThemeManager.BrushFor("#32322A"), Margin = new Thickness(0), MinHeight = 36 };
-        header.Children.Add(new TextBlock { Text = string.IsNullOrWhiteSpace(language) ? "kod" : language, Foreground = ThemeManager.BrushFor("#D8D6C8"), FontSize = 11, Margin = new Thickness(12, 0), VerticalAlignment = VerticalAlignment.Center });
-        var copy = new Button { Content = "Kopiuj", Tag = code };
-        copy.Classes.Add("codeAction");
+        var extension = ExtensionForLanguage(language);
+        var suggestedName = string.IsNullOrWhiteSpace(fileName) ? $"plik.{extension}" : fileName;
+        var editor = CreateCodeEditor(code);
+        var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto") };
+        var header = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions(collapsedAsFile ? "*,Auto,Auto" : "*,Auto,Auto"),
+            Background = ThemeManager.BrushFor("#32322A"), Margin = new Thickness(0), MinHeight = 36
+        };
+
+        var copy = CreateCodeActionButton("Kopiuj", "IconCopy", code);
         copy.Click += CopyText_Click;
         Grid.SetColumn(copy, 1);
         header.Children.Add(copy);
-        var download = new Button { Content = "↓ Pobierz" };
-        download.Classes.Add("codeAction");
-        download.Click += async (_, _) => await DownloadCodeAsync(code, language);
+
+        var download = CreateCodeActionButton("Pobierz", "IconDownload");
+        download.Click += async (_, _) => await DownloadCodeAsync(code, language, suggestedName);
         Grid.SetColumn(download, 2);
         header.Children.Add(download);
+
+        if (collapsedAsFile)
+        {
+            editor.IsVisible = false;
+            var toggle = new Button
+            {
+                Content = $"▶  {suggestedName}", HorizontalAlignment = HorizontalAlignment.Left,
+                Background = Brushes.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(10, 6),
+                Foreground = ThemeManager.BrushFor("#D8D6C8"), FontSize = 12
+            };
+            ToolTip.SetTip(toggle, "Pokaż/ukryj kod pliku");
+            toggle.Click += (_, _) =>
+            {
+                editor.IsVisible = !editor.IsVisible;
+                toggle.Content = $"{(editor.IsVisible ? "▼" : "▶")}  {suggestedName}";
+            };
+            Grid.SetColumn(toggle, 0);
+            header.Children.Add(toggle);
+            layout.Children.Add(header);
+            Grid.SetRow(editor, 1);
+            layout.Children.Add(editor);
+            return new Border { Child = layout, CornerRadius = new CornerRadius(8), ClipToBounds = true, Margin = new Thickness(0, 8, 0, 12), HorizontalAlignment = HorizontalAlignment.Stretch };
+        }
+
+        header.Children.Insert(0, new TextBlock { Text = string.IsNullOrWhiteSpace(language) ? "kod" : language, Foreground = ThemeManager.BrushFor("#D8D6C8"), FontSize = 11, Margin = new Thickness(12, 0), VerticalAlignment = VerticalAlignment.Center });
         layout.Children.Add(header);
+        Grid.SetRow(editor, 1);
+        layout.Children.Add(editor);
+        return new Border { Child = layout, CornerRadius = new CornerRadius(8), ClipToBounds = true, Margin = new Thickness(0, 8, 0, 12), HorizontalAlignment = HorizontalAlignment.Stretch };
+    }
+
+    private Button CreateCodeActionButton(string text, string geometryKey, string? tag = null)
+    {
+        var icon = new Avalonia.Controls.Shapes.Path
+        {
+            Width = 13, Height = 13, Stretch = Stretch.Uniform,
+            Stroke = ThemeManager.BrushFor("#D8D6C8"), StrokeThickness = 1.7,
+            StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round, VerticalAlignment = VerticalAlignment.Center
+        };
+        if (TryGetGeometry(geometryKey) is { } geometry) icon.Data = geometry;
+        var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
+        content.Children.Add(icon);
+        content.Children.Add(new TextBlock { Text = text, FontSize = 12, VerticalAlignment = VerticalAlignment.Center });
+        var button = new Button { Content = content, Tag = tag };
+        button.Classes.Add("codeAction");
+        return button;
+    }
+
+    private static TextEditor CreateCodeEditor(string code)
+    {
         var editor = new TextEditor
         {
             Text = code, IsReadOnly = true, ShowLineNumbers = true, WordWrap = false,
@@ -1604,9 +3441,7 @@ public partial class MainWindow : Window
             scroll.Offset = new Vector(Math.Clamp(scroll.Offset.X - delta * 48, 0, scroll.Extent.Width - scroll.Viewport.Width), scroll.Offset.Y);
             e.Handled = true;
         }, RoutingStrategies.Tunnel);
-        Grid.SetRow(editor, 1);
-        layout.Children.Add(editor);
-        return new Border { Child = layout, CornerRadius = new CornerRadius(8), ClipToBounds = true, Margin = new Thickness(0, 8, 0, 12), HorizontalAlignment = HorizontalAlignment.Stretch };
+        return editor;
     }
 
     private async void CopyText_Click(object? sender, RoutedEventArgs e)
@@ -1620,19 +3455,14 @@ public partial class MainWindow : Window
         catch (Exception exception) { await DialogService.ShowAsync(this, exception.Message, "Schowek"); }
     }
 
-    private async Task DownloadCodeAsync(string code, string language)
+    private async Task DownloadCodeAsync(string code, string language, string? suggestedName = null)
     {
-        var extension = language.Trim().ToLowerInvariant() switch
-        {
-            "html" or "htm" => "html", "css" => "css", "cs" or "c#" or "csharp" => "cs", "xaml" => "xaml",
-            "js" or "javascript" => "js", "ts" or "typescript" => "ts", "json" => "json", "xml" => "xml",
-            "py" or "python" => "py", "sql" => "sql", "yaml" or "yml" => "yaml", "sh" or "bash" => "sh", _ => "txt"
-        };
+        var extension = ExtensionForLanguage(language);
         try
         {
             var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
-                Title = "Zapisz kod", SuggestedFileName = $"plik.{extension}", DefaultExtension = extension,
+                Title = "Zapisz kod", SuggestedFileName = suggestedName ?? $"plik.{extension}", DefaultExtension = extension,
                 FileTypeChoices = [new FilePickerFileType($"Plik .{extension}") { Patterns = ["*." + extension] }, FilePickerFileTypes.All]
             });
             if (file is null) return;
@@ -1657,6 +3487,8 @@ internal enum ConnectionState
 
 internal sealed record SelectedAttachment(string Path, string Name, bool IsImage, bool IsPdf = false);
 
+internal sealed record QueuedPrompt(string Text, List<SelectedAttachment> Attachments);
+
 internal sealed class ChatSession
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -1664,6 +3496,14 @@ internal sealed class ChatSession
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.Now;
     public bool IsManuallyNamed { get; set; }
     public List<ChatMessage> Messages { get; set; } = [];
+    public string? FolderPath { get; set; }
+    public string FolderAccess { get; set; } = "restricted";
+    public bool ToolsEnabled { get; set; }
+    public bool RagEnabled { get; set; }
+    public string? LastModel { get; set; }
+    public Guid? LastProfileId { get; set; }
+    public string? ContextSummary { get; set; }
+    public int SummarizedMessageCount { get; set; }
     public string Preview
     {
         get
