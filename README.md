@@ -4,45 +4,25 @@
 
 <h1 align="center">PromptLama</h1>
 
-<p align="center"><em>Minimalistyczny desktopowy czat z lokalnymi modelami AI przez Ollama.</em></p>
+<p align="center"><em>Minimalistyczny desktopowy czat z modelami AI przez Ollama — lokalnie lub w Ollama Cloud.</em></p>
 
-PromptLama to lekki klient Ollama na Windows i Linux, zbudowany w Avalonia UI. Interfejs utrzymany jest w retro, pikselowej estetyce (ciepła kość słoniowa, grafit i limonkowy akcent), a cała rozmowa — historia, załączniki i ustawienia — zostaje na Twoim komputerze.
+<p align="center"><strong>Status:</strong> Beta — przygotowania do RC i RTM</p>
 
-<p align="center">
-  <img src="docs/screenshots/retro-light-welcome.png" alt="Ekran startowy PromptLama" width="900" />
-</p>
+PromptLama to lekki klient Ollama dla Windows i Linux zbudowany w Avalonia UI i .NET 10. Obsługuje rozmowy z wieloma modelami, załączniki, dokumenty i RAG, narzędzia folderowe oraz wiele jednocześnie włączonych profili — lokalnych i chmurowych (Ollama Cloud). Interfejs jest dostępny w czterech motywach (RetroLama i ModernLama, jasny i ciemny), a historia, ustawienia i klucze pozostają na Twoim komputerze.
 
-## Funkcje
+## Screenshoty
 
-- **Rozmowy z lokalnymi modelami Ollama** — strumieniowanie odpowiedzi, zatrzymywanie generowania, automatyczne tytuły rozmów.
-- **Historia rozmów** na dysku, z wyszukiwaniem wzrokiem po tytule i podglądzie, zmianą nazwy oraz usuwaniem.
-- **Tryb prywatny** — rozmowa nie jest zapisywana i znika po zamknięciu aplikacji.
-- **Załączniki** — obrazy (modele z Vision), pliki tekstowe, PDF (z odczytem tekstu i OCR) oraz przeciąganie plików na okno.
-- **Web Search** i **Thinking** — włączane tylko wtedy, gdy wybrany model faktycznie zgłasza obsługę narzędzi lub rozumowania.
-- **Wskaźniki możliwości modelu** — Vision / Thinking / Tools. Czarna ikona oznacza możliwość potwierdzoną przez API Ollama, szara brak potwierdzenia. Ikony są wyłącznie informacją.
-- **Cztery motywy interfejsu** — RetroLama Light/Dark oraz ModernLama Light/Dark; dostępne są też warianty automatycznie dopasowujące jasność do motywu systemu.
-- **Twój nick w rozmowach** — w Ustawieniach ustawisz nazwę wyświetlaną w dymkach Twoich wiadomości zamiast „Ty”.
-- **Konfigurowalny serwer Ollama** — domyślnie `http://localhost:11434`, z możliwością ustawienia własnego schematu, hosta i portu. Ustawienia są zapisywane atomowo i wczytywane przed inicjalizacją połączenia, więc przetrwają restart aplikacji.
-- **Wiele profili serwerów i Ollama Cloud** — w Ustawieniach → Profile można włączyć wiele profili jednocześnie; formularz „Dodaj profil”/edycja wybiera typ lokalny lub chmurowy (`https://ollama.com:443`, klucz API Bearer), a pola adresu i klucza pokazują się tylko wtedy, gdy są potrzebne.
-- **Wyszukiwanie i ulubione modele** — lista modeli w czacie i Ustawieniach ma pole wyszukiwania na górze oraz etykietę profilu (modele chmurowe dodatkowo z ikoną chmurki); prawy przycisk myszy dodaje model do ulubionych (★ na początku listy).
-- **Model domyślny i historia** — Ustawienia pozwalają wybrać domyślny model nowej rozmowy (profil + model); rozmowy w historii pamiętają ostatnio używany model i profil. Ustawienia są podzielone na kategorie: Ogólne, Profile, Modele i generowanie, Rozmowa, Historia i dane, O aplikacji.
-- **Nadpisania modeli** — kompaktowy wybór modelu z wyszukiwarką, podsumowanie ustawień i zwijana lista tylko nadpisanych modeli.
-- **Renderer Markdown** z blokami kodu, kolorowaniem składni, kopiowaniem i pobieraniem.
-- **Tworzenie plików przez AI** — polecenie „utwórz plik” zwija kod w panel pliku z Pobierz/Kopiuj; „pokaż kod” pokazuje zwykły blok kodu.
-- **Tryb folderowy i narzędzia** — „Otwórz folder” daje modelowi dostęp do plików (odczyt, zapis, edycja, usuwanie) w trybie pełnym lub ograniczonym (z potwierdzeniami); Tools to trzeci przełącznik obok Web Search i Thinking.
-- **Kolejka promptów** — Ctrl+Enter podczas generowania dodaje prompt do kolejki; po zakończeniu odpowiedzi wysyła się automatycznie (w trybie ograniczonym z potwierdzeniem).
-- **RAG** — opcjonalny lokalny kontekst z wybranego folderu i załączników (przełącznik RAG nad composerem).
-- **Eksport rozmowy** — do Markdown lub PDF (PDFsharp) z menu historii rozmów.
-- **Wskaźnik generowania** — mały dymek z trzema animowanymi kropkami; kopiowanie wiadomości przez menu kontekstowe (prawy klik / długie przytrzymanie).
-- **Skalowanie okna i dotyk** — okno klamrowane do obszaru roboczego (także 150% na Surface Go 2), większe obszary trafienia.
+![RetroLama Light — rozmowa z licznikiem kontekstu, stopką statystyk i pigułkami RAG / trybu dostępu](docs/screenshots/retro-light-chat.png)
 
-<p align="center">
-  <img src="docs/screenshots/retro-light-chat.png" alt="Rozmowa w PromptLama" width="900" />
-</p>
+| Lista modeli — profile, chmurka i ulubione | Profile — wiele włączonych profili |
+| --- | --- |
+| <img src="docs/screenshots/retro-light-models.png" alt="Lista modeli PromptLama" width="440" /> | <img src="docs/screenshots/retro-light-profiles.png" alt="Profile w Ustawieniach PromptLama" width="440" /> |
 
-## Motywy
+| Ekran startowy | ModernLama Dark |
+| --- | --- |
+| <img src="docs/screenshots/retro-light-welcome.png" alt="Ekran startowy PromptLama" width="440" /> | <img src="docs/screenshots/modern-dark-chat.png" alt="ModernLama Dark" width="440" /> |
 
-Aplikacja ma cztery motywy i dwa warianty automatyczne, które podążają za jasnością systemu.
+### Motywy
 
 | RetroLama Light | RetroLama Dark |
 | --- | --- |
@@ -52,77 +32,139 @@ Aplikacja ma cztery motywy i dwa warianty automatyczne, które podążają za ja
 | --- | --- |
 | <img src="docs/screenshots/modern-light-chat.png" alt="ModernLama Light" width="440" /> | <img src="docs/screenshots/modern-dark-chat.png" alt="ModernLama Dark" width="440" /> |
 
-Motywy **System (RetroLama)** i **System (ModernLama)** same przełączają jasność, gdy zmieni się motyw systemu operacyjnego. Motyw wybiera się w **Ustawienia → Wygląd**, a wybór jest zapamiętywany.
+Dostępne są też warianty **System (RetroLama)** i **System (ModernLama)**, które dopasowują jasność do ustawień systemu operacyjnego. Motyw wybiera się w **Ustawienia → Ogólne**.
 
-Ikona pliku EXE jest stała (Modern), natomiast ikona okna, logo na ekranie startowym i ikona w panelu bocznym dopasowują się do rodziny motywu: RetroLama używa wariantu Retro, ModernLama — Modern.
+> Zrzuty ekranu zostały wyrenderowane z rzeczywistego interfejsu przez `Avalonia.Headless` z przykładową historią rozmów i lokalnym serwerem Ollama użytym jako atrapa.
 
-> Zrzuty ekranu w repozytorium zostały wyrenderowane przez `Avalonia.Headless`, z przykładową historią rozmów i lokalnym serwerem Ollama użytym jako atrapa.
+## Funkcje
 
-## Wymagania
+### Rozmowy i modele
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download) do zbudowania ze źródeł (lub wydanie self-contained).
-- Działający [Ollama](https://ollama.com/) z co najmniej jednym pobranym modelem, np.:
+- **Czat strumieniowany z Ollama** — odpowiedzi na żywo, zatrzymywanie generowania, automatyczne tytuły rozmów, regenerowanie odpowiedzi oraz edycja i ponowne wysłanie wiadomości.
+- **Wiele profili jednocześnie** — lokalna Ollama (`http://localhost:11434`, własny adres lub wiele serwerów) i **Ollama Cloud** (`https://ollama.com:443`, klucz API Bearer). Profile można dodawać, edytować, testować, usuwać i włączać/wyłączać niezależnie; modele ze wszystkich włączonych profili są łączone na jednej liście.
+- **Lista modeli z wyszukiwarką** — filtrowanie po nazwie modelu i profilu, etykieta profilu przy każdym modelu, ikona chmurki dla Ollama Cloud oraz ulubione (★) na początku listy (prawy przycisk myszy).
+- **Model domyślny nowej rozmowy** — wybierany jako para profil + model; przy braku dostępności działa fallback na ulubiony lub pierwszy dostępny model.
+- **Historia pamięta model i profil** — otwarcie rozmowy przywraca ostatnio używany model z właściwego profilu.
+- **Parametry generowania** — domyślne `num_ctx`, temperatura, `top_p`, `top_k`, `seed` oraz nadpisania per model (`num_ctx`, temperatura, `top_p`, `top_k`, `seed`, `repeat_penalty`, `num_predict`). Opcje są wysyłane tylko w żądaniach PromptLama i nie zmieniają konfiguracji Ollama.
+- **Licznik kontekstu** — pigułka z liczbą użytych tokenów i pierścieniem postępu; automatyczne streszczanie/przycinanie starszej historii przy przekroczeniu budżetu kontekstu.
+- **Thinking, Web Search i Tools** — włączane tylko wtedy, gdy wybrany model zgłasza daną możliwość; wskaźniki capabilities pokazują potwierdzone funkcje modelu.
+
+### Dokumenty, pliki i RAG
+
+- **Załączniki** — obrazy (modele z Vision), pliki tekstowe, PDF z odczytem tekstu i OCR oraz przeciąganie plików na okno.
+- **RAG** — lokalny kontekst z wybranego folderu i załączników: fragmentacja dokumentów, wyszukiwanie semantyczne przez embeddingi (`/api/embed`) z cache oraz fallback leksykalny, gdy model embeddingów nie jest dostępny.
+- **Tryb folderowy i narzędzia** — przeglądanie, odczyt, zapis, edycja i usuwanie plików w wybranym folderze; tryb pełny lub ograniczony z potwierdzeniami (usuwanie zawsze wymaga zgody). Pigułka folderu otwiera katalog w Eksploratorze plików.
+- **Tworzenie plików przez AI** — polecenie „utwórz plik” zwija kod w panel pliku z akcjami Pobierz/Kopiuj; „pokaż kod” pozostawia zwykły blok kodu.
+- **Renderer Markdown** — nagłówki, listy, tabele, bloki kodu z kolorowaniem składni, kopiowaniem i pobieraniem.
+
+### Praca i interfejs
+
+- **Kolejka promptów** — Ctrl+Enter podczas generowania dodaje prompt (z załącznikami) do kolejki; po zakończeniu odpowiedzi następny prompt jest wysyłany automatycznie, z potwierdzeniem w trybie ograniczonym. Kolejkę można zwinąć do pigułki, edytować i usuwać pozycje oraz wstrzymać przyciskiem Stop.
+- **Tryb prywatny NOIR** — rozmowa nie trafia do historii i znika po zamknięciu aplikacji.
+- **Cztery motywy + tryb systemowy** — RetroLama Light/Dark, ModernLama Light/Dark; ikona okna i grafiki dopasowują się do rodziny motywu.
+- **Ustawienia w kategoriach** — Ogólne, Profile, Modele i generowanie, Rozmowa, Historia i dane, O aplikacji.
+- **Stopka wiadomości** — opcjonalny czas wysłania, tokeny i prędkość odpowiedzi oraz szczegółowy tooltip statystyk (prompt, odpowiedź, czasy, powód zakończenia).
+- **Historia i eksport** — rozmowy zapisywane lokalnie, zmiana nazwy, usuwanie, eksport/import historii JSON oraz eksport rozmowy do Markdown lub PDF.
+- **Dopracowany desktop** — własny pasek tytułu, kompaktowe pigułki i przełączniki, okno klamrowane do obszaru roboczego (także przy skalowaniu 150%) i większe obszary dotyku.
+
+## Technologia
+
+### Stack i architektura
+
+| Obszar | Technologia |
+| --- | --- |
+| Język i platforma | C# / .NET 10 |
+| Interfejs | Avalonia UI 12.1.4, Fluent Theme, własne style i kontrolki (`ModelPickerControl`, pigułki, przełączniki) |
+| Edytor kodu | AvaloniaEdit 12.0.0 |
+| Markdown | Markdig 1.4.0 |
+| PDF i OCR | PdfPig 0.1.12, Docnet.Core 2.6.0, PDFsharp 6.2.0, TesseractOCR 5.5.2 |
+| Dane | JSON (`System.Text.Json`), atomowy zapis plików |
+| Testy | xUnit 2.9.2, Microsoft.NET.Test.Sdk 17.11.1; zrzuty przez Avalonia.Headless |
+| Identyfikacja buildów | `tools/allocate_build_id.py`, `build-state.json` (format `YYMMDDNNN`) |
+
+- Aplikacja desktopowa oparta o Avalonia z własnym systemem motywów i zasobów kolorów (`ThemeManager`).
+- Komunikacja z Ollama przez natywne API HTTP: `/api/tags`, `/api/show`, `/api/chat`, `/api/embed` — strumień NDJSON, narzędzia, statystyki i embeddingi.
+- Warstwa usług: `OllamaClient` (API + autoryzacja), `RagService`, `FolderToolService`, `PdfAttachmentService`, `PdfExportService`, `ModelSettingsDialog`, `DialogService`.
+- Ustawienia i historia zapisywane lokalnie w JSON; klucze API trafiają wyłącznie do lokalnego `settings.json` i nie są logowane.
+
+### Wymagania
+
+- **.NET 10 SDK** do zbudowania ze źródeł.
+- **Windows 10/11 x64** lub **Linux x64**. Okna OCR na Windows wymagają Visual C++ Redistributable x64; na Linuksie używany jest lokalnie zainstalowany Tesseract.
+- Do pracy lokalnej: działająca [Ollama](https://ollama.com/) z co najmniej jednym modelem, np.:
 
   ```bash
   ollama pull qwen2.5:0.5b
   ```
 
-- Windows 10/11 lub Linux x64. Na Windows funkcje OCR wymagają Visual C++ Redistributable x64; na Linuksie używany jest lokalnie zainstalowany Tesseract.
+- Do pracy w chmurze: konto Ollama Cloud i klucz API z `ollama.com/settings/keys`. Połączenie z chmurą nie wymaga lokalnej Ollamy.
 
-## Uruchomienie
+### Budowanie, testy i uruchomienie
 
-```bash
-git clone https://github.com/baciany/PromptLama.git
-cd PromptLama
-dotnet run --project PromptLama
-```
-
-lub z wiersza poleceń:
+Każdy build otrzymuje unikalny Build ID (np. `261227013`). Skrypt `tools/build.ps1` robi to automatycznie, albo można wykonać krok ręcznie:
 
 ```bash
-dotnet build PromptLama.sln -c Release
-./PromptLama/bin/Release/net10.0/PromptLama
+python3 tools/allocate_build_id.py --phase Beta
+# skopiuj wypisany Build ID, np. 261227014
+
+dotnet build PromptLama.sln -c Release -p:BuildId=<ID> -p:BuildPhase=Beta
+dotnet test tests/PromptLama.Tests/PromptLama.Tests.csproj -c Release --no-build -p:BuildId=<ID> -p:BuildPhase=Beta
 ```
 
-## Konfiguracja Ollama
+Zbudowany plik uruchamiasz z `src/PromptLama/bin/Release/net10.0/` (`PromptLama.exe` na Windows lub `PromptLama` na Linux). Skrypt PowerShell:
 
-Domyślnie aplikacja łączy się z `http://localhost:11434`. Aby użyć innego serwera:
-
-1. Otwórz **Ustawienia**.
-2. Wyłącz **Użyj domyślnego serwera Ollama**.
-3. Wpisz schemat, host i port, np. `http://192.168.1.50:11435`.
-4. Kliknij **Testuj połączenie**, a następnie **Zapisz**.
-
-Ustawienia trafiają do `%LOCALAPPDATA%\PromptLama\settings.json` (Windows) lub `~/.local/share/PromptLama/settings.json` (Linux). Zapis jest atomowy — przerwanie procesu nie zostawia uszkodzonego pliku.
-
-<p align="center">
-  <img src="docs/screenshots/retro-light-settings.png" alt="Ustawienia połączenia z Ollama i nick użytkownika" width="900" />
-</p>
-
-## Prywatność
-
-PromptLama nie wysyła danych nigdzie poza wybrany przez Ciebie serwer Ollama. Historia rozmów (`chats.json`) i ustawienia (`settings.json`) są zapisywane wyłącznie lokalnie, w katalogu danych aplikacji. Aplikacja nie importuje ani nie modyfikuje konfiguracji innych klientów.
-
-## Struktura projektu
-
+```powershell
+pwsh ./tools/build.ps1 -Configuration Release -Phase Beta
+# opcjonalnie pakiet win-x64 w Releases/:
+pwsh ./tools/build.ps1 -Configuration Release -Phase Beta -Publish
 ```
+
+### Konfiguracja Ollama i profile
+
+1. Otwórz **Ustawienia → Profile** i kliknij **+ Dodaj profil**.
+2. Wybierz typ:
+   - **Lokalna Ollama** — użyj domyślnego serwera (`http://localhost:11434`) lub podaj własny adres API, np. `http://192.168.1.10:11434`.
+   - **Ollama Cloud** — stały adres `https://ollama.com:443` i opcjonalny klucz API (możesz dodać go później).
+3. Zapisz profil. Nowy profil jest od razu włączony; możesz włączyć wiele profili jednocześnie.
+4. Modele wybierasz w polu u góry czatu — lista pokazuje nazwę modelu, profil i chmurkę przy modelach chmurowych.
+
+Dane aplikacji znajdują się w `%LOCALAPPDATA%\PromptLama` (Windows) lub `~/.local/share/PromptLama` (Linux): `settings.json`, `chats.json`, `rag-embeddings.json`. Zapis jest atomowy.
+
+### Prywatność
+
+- Tryb lokalny nie wysyła danych poza wskazany serwer Ollama; aplikacja nie zawiera telemetrii ani reklam.
+- Po włączeniu profilu **Ollama Cloud** prompty, odpowiedzi, tytuły rozmów oraz — przy włączonym RAG — fragmenty dokumentów i embeddingi są przesyłane do `ollama.com`. Informacja o tym jest widoczna w Ustawieniach.
+- Klucze API są przechowywane lokalnie w `settings.json` (plik nie jest wysyłany ani logowany).
+- PromptLama nie importuje ani nie modyfikuje konfiguracji innych klientów Ollama.
+
+### Struktura projektu
+
+```text
 PromptLama.sln
-src/PromptLama/        # projekt Avalonia UI
-  App.axaml            # motyw retro, style kontrolek
-  MainWindow.axaml     # układ okna, panel boczny, edytor wiadomości
-  AppSettings.cs       # model ustawień i atomowy zapis
-  OllamaClient.cs      # komunikacja z API Ollama
-  MarkdownMessageRenderer.cs
-assets/images/        # logo i grafiki źródłowe
-icon.png               # ikona aplikacji/projektu 256×256 (panel OpenCode)
-assets/icons/         # zestaw ikon .ico
-licenses/              # teksty licencji bibliotek zewnętrznych
-docs/screenshots/      # zrzuty ekranu motywów (Avalonia.Headless)
+src/PromptLama/
+  App.axaml, App.axaml.cs          # style, motywy, zasoby
+  MainWindow.axaml(.cs)            # okno, czat, Ustawienia, kolejka, RAG, profile
+  ModelPickerControl.cs            # wyszukiwarka modeli, profile, ulubione
+  AppSettings.cs                   # ustawienia, profile, atomowy zapis
+  OllamaClient.cs                  # API Ollama + autoryzacja Bearer
+  RagService.cs                    # embeddingi + wyszukiwanie leksykalne
+  FolderToolService.cs             # narzędzia plikowe
+  PdfAttachmentService.cs          # odczyt PDF i OCR
+  PdfExportService.cs              # eksport rozmowy do PDF
+  MarkdownMessageRenderer.cs       # renderer Markdown
+  ModelSettingsDialog.cs           # nadpisania parametrów modelu
+  WindowBounds.cs                  # klamrowanie okna do ekranu
+tests/PromptLama.Tests/            # testy xUnit (19 testów)
+tools/allocate_build_id.py         # alokacja Build ID
+tools/build.ps1                    # skrypt budowania/publikacji
+docs/screenshots/                  # zrzuty z Avalonia.Headless
+assets/images/PromptLama_Logo.png  # logo
+licenses/                          # licencje bibliotek zewnętrznych
 ```
 
-## Licencje i pochodzenie
+### Licencje i pochodzenie
 
-Projekt powstał jako niezależny fork aplikacji Promptly i korzysta z tych samych bibliotek open source (Avalonia UI, AvaloniaEdit, Markdig, PdfPig, TesseractOCR i inne). Pełna lista znajduje się w [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), a teksty licencji w katalogu [`licenses`](licenses).
+Projekt powstał jako niezależny fork aplikacji Promptly i korzysta z bibliotek open source (Avalonia UI, AvaloniaEdit, Markdig, PdfPig, Docnet.Core, PDFsharp, TesseractOCR i inne). Pełna lista znajduje się w [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), a teksty licencji w katalogu [`licenses`](licenses).
 
 Oryginalny projekt nie zawierał pliku `LICENSE`, dlatego PromptLama również go nie dołącza — prawa do kodu pozostają u autorów oryginału. Jeśli planujesz redystrybucję, skontaktuj się z autorem w celu ustalenia warunków.
 
