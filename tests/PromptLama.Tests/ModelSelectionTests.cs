@@ -100,6 +100,27 @@ public class ModelSelectionTests
     }
 
     [Fact]
+    public void ChatSession_RagAttachments_RoundTripInJson()
+    {
+        var session = new ChatSession
+        {
+            RagAttachments =
+            [
+                new SelectedAttachment("/tmp/raport.pdf", "raport.pdf", false, true),
+                new SelectedAttachment("/tmp/notatki.txt", "notatki.txt", false, false)
+            ]
+        };
+
+        var loaded = JsonSerializer.Deserialize<ChatSession>(JsonSerializer.Serialize(session));
+
+        Assert.NotNull(loaded);
+        Assert.Equal(2, loaded!.RagAttachments.Count);
+        Assert.Equal("/tmp/raport.pdf", loaded.RagAttachments[0].Path);
+        Assert.True(loaded.RagAttachments[0].IsPdf);
+        Assert.Equal("notatki.txt", loaded.RagAttachments[1].Name);
+    }
+
+    [Fact]
     public void OpenFolder_MissingDirectory_Throws()
     {
         Assert.Throws<DirectoryNotFoundException>(() =>

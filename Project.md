@@ -216,7 +216,7 @@ Explain any material departure from the defaults in `AGENTS.md`.
 ## 10. Platforms and deployment
 
 - **Development environment:** Windows 11 by default (weryfikacja headless na Linux).
-- **Development-stage package:** Windows x64, Release, framework-dependent (zgodnie z Release.md).
+- **Development-stage artifact:** zwykłe buildy publikowane do `artifacts/PromptLama-<Phase>-<BuildID>/` (Windows x64, Release, framework-dependent); `Releases/` tylko dla zatwierdzonych paczek kamieni milowych.
 - **RTM targets:** Windows and Linux (Debian/Fedora) by default (do potwierdzenia).
 - **RTM deployment variants:** framework-dependent and self-contained for Windows x64 and Linux x64, subject to technical support and verification.
 - **Other architectures/platforms:**
@@ -295,7 +295,8 @@ The agent must distinguish facts from assumptions. Ask the owner only about deci
 Record decisions that refine the universal standards.
 
 - Approved deviations:
-  - Title bar 32 DIP (zamiast 40) na żądanie użytkownika.
+  - Górny pasek (title bar) 36 DIP na żądanie użytkownika; przyciski okna 28 DIP wyśrodkowane pionowo, z równym marginesem górnym i prawym 4 DIP.
+  - Karty: `CornerRadius` 10 DIP w obu motywach (bez nadpisania 12 dla Modern) i standardowy `Padding` 16 DIP.
   - Okno min. 1080×700 i początkowe 1440×920 (układ compact).
   - Typografia 14–15 DIP zamiast 13.
   - Kontrolki 42–48 DIP.
@@ -308,5 +309,7 @@ Record decisions that refine the universal standards.
   - Ikona okna zależna od motywu; ikona EXE stała (Modern).
   - Dane tylko lokalnie + wybrany serwer Ollama.
   - Historia rozmów i ustawienia w katalogu danych użytkownika.
+  - Zwykłe buildy trafiają wyłącznie do `artifacts/PromptLama-<Phase>-<BuildID>/`; `Releases/` jest tworzone wyłącznie po zgodzie właściciela na paczkę kamienia milowego.
+  - `build-state.json` przechowuje pola `date`, `sequence`, `buildId`, `versionCode`, `phase`, `versionName`, `lastResult`; migracja starych pól zachowuje numerację.
 
 A conflict with a universal standard must be raised and approved explicitly; do not silently override it.

@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  Status: <strong>Beta</strong> — przygotowania do RC i RTM · Build <strong>261227014</strong> · Windows 10/11 x64 + Linux x64
+  Status: <strong>Beta</strong> — przygotowania do RC i RTM · Build <strong>261229002</strong> · Windows 10/11 x64 + Linux x64
 </p>
 
 <p align="center">
@@ -45,7 +45,7 @@
 - **Modele:** lista z wyszukiwarką, etykietą profilu, ikoną chmury, ulubionymi i filtrowaniem; domyślny model nowej rozmowy; historia pamięta model i profil.
 - **Parametry generowania:** `num_ctx`, temperatura, `top_p`, `top_k`, `seed` oraz nadpisania per model; licznik kontekstu i automatyczne streszczanie/przycinanie historii.
 - **Thinking, Web Search i Tools:** włączane tylko wtedy, gdy wybrany model zgłasza daną możliwość.
-- **Załączniki i RAG:** obrazy (modele z Vision), pliki tekstowe, PDF z odczytem tekstu i OCR, lokalny RAG z embeddingami (`/api/embed`) i fallbackiem leksykalnym.
+- **Załączniki i RAG:** obrazy (modele z Vision), pliki tekstowe, PDF z odczytem tekstu i OCR. RAG działa w trybie folderu: przeszukuje wybrany folder oraz dokumenty dołączone w tej rozmowie z użyciem embeddingów (`/api/embed`) i fallbacku leksykalnego; poza trybem folderu załączniki trafiają do rozmowy w całości, bez RAG.
 - **Tryb folderowy:** odczyt, zapis, edycja i usuwanie plików w wybranym folderze, z potwierdzeniami w trybie ograniczonym; tworzenie plików przez AI i renderer Markdown z kolorowaniem składni.
 - **Kolejka promptów:** dodawanie promptów podczas generowania, edycja, usuwanie i wstrzymywanie kolejki.
 - **Tryb prywatny NOIR:** rozmowa nie trafia do historii i znika po zamknięciu aplikacji.
@@ -78,8 +78,7 @@ dotnet test tests/PromptLama.Tests/PromptLama.Tests.csproj -c Release --no-build
 
 ```powershell
 pwsh ./tools/build.ps1 -Configuration Release -Phase Beta
-# opcjonalnie pakiet win-x64 w Releases/:
-pwsh ./tools/build.ps1 -Configuration Release -Phase Beta -Publish
+# wynik: artifacts/PromptLama-Beta-<BuildID>/ (nigdy Releases/)
 ```
 
 Dane aplikacji: `%LOCALAPPDATA%\PromptLama` (Windows) lub `~/.local/share/PromptLama` (Linux). W Ustawieniach → Profile wybierz typ **Lokalna Ollama** albo **Ollama Cloud**, zapisz profil i wybierz model w polu u góry czatu. Tryb lokalny nie wysyła danych poza wskazany serwer Ollama; po włączeniu Ollama Cloud prompty, odpowiedzi i fragmenty dokumentów z RAG są przesyłane do `ollama.com`. Aplikacja nie zawiera telemetrii ani reklam.

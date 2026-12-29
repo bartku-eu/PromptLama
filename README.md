@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  Status: <strong>Beta</strong> — preparing for RC and RTM · Build <strong>261227014</strong> · Windows 10/11 x64 + Linux x64
+  Status: <strong>Beta</strong> — preparing for RC and RTM · Build <strong>261229002</strong> · Windows 10/11 x64 + Linux x64
 </p>
 
 <p align="center">
@@ -45,7 +45,7 @@
 - **Models:** searchable list with profile labels, cloud icons, favourites and filtering; default model for new chats; history remembers the model and profile.
 - **Generation settings:** `num_ctx`, temperature, `top_p`, `top_k`, `seed` and per-model overrides; context usage meter with automatic summarisation/trimming.
 - **Thinking, Web Search and Tools:** enabled only when the selected model advertises the capability.
-- **Attachments and RAG:** images (Vision models), text files, PDFs with text extraction and OCR, local RAG with embeddings (`/api/embed`) and lexical fallback.
+- **Attachments and RAG:** images (Vision models), text files, PDFs with text extraction and OCR. RAG works in folder mode: it searches the selected folder and documents attached in that conversation using embeddings (`/api/embed`) with lexical fallback; outside folder mode attachments are sent to the conversation in full, without RAG.
 - **Folder mode:** read, write, edit and delete files in a selected folder with confirmations in restricted mode; AI file creation and a Markdown renderer with syntax highlighting.
 - **Prompt queue:** queue prompts while generating, edit/remove entries and pause the queue.
 - **NOIR private mode:** the conversation is not saved to history and disappears when the app closes.
@@ -78,8 +78,7 @@ dotnet test tests/PromptLama.Tests/PromptLama.Tests.csproj -c Release --no-build
 
 ```powershell
 pwsh ./tools/build.ps1 -Configuration Release -Phase Beta
-# optional win-x64 package into Releases/:
-pwsh ./tools/build.ps1 -Configuration Release -Phase Beta -Publish
+# output: artifacts/PromptLama-Beta-<BuildID>/ (never Releases/)
 ```
 
 App data: `%LOCALAPPDATA%\PromptLama` (Windows) or `~/.local/share/PromptLama` (Linux). In Settings → Profiles choose **Local Ollama** or **Ollama Cloud**, save the profile and select a model in the chat header. Local mode sends data only to the configured Ollama server; with Ollama Cloud enabled, prompts, responses and RAG document fragments are sent to `ollama.com`. The app contains no telemetry or ads.

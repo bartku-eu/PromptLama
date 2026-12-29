@@ -36,6 +36,7 @@ ApplicationName/
 ├── assets/
 ├── tools/
 ├── docs/
+├── artifacts/               # ordinary build output (ignored by Git)
 └── Releases/                # created only for approved milestones
 ```
 
@@ -46,6 +47,9 @@ Rules:
 - The rule documents stay at the repository root unless the owner
   approves another location.
 - `build-state.json` is tracked in Git and contains no secrets.
+- `artifacts/` holds ordinary build output such as
+  `artifacts/<ApplicationName>-<Phase>-<BuildID>/`; it is ignored by Git
+  and is not a milestone package.
 - `Releases/` is created only when the first approved milestone package
   is prepared. Do not create empty milestone folders.
 - Keep only the folders the project actually needs.
@@ -327,6 +331,7 @@ Recommended shape:
   "buildId": "261209001",
   "versionCode": 1,
   "phase": "Alpha",
+  "versionName": "Alpha-261209001",
   "lastResult": "allocated"
 }
 ```

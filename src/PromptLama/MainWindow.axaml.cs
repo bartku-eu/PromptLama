@@ -419,7 +419,7 @@ public partial class MainWindow : Window
         var runtimeExisted = _profileRuntimes.ContainsKey(profile.Id);
         var dotColor = runtime.Reachable switch { true => "#5E8C2C", false => "#B04637", _ => "#B3B1A2" };
 
-        var card = new Border { Padding = new Thickness(12), };
+        var card = new Border();
         card.Classes.Add("card");
         if (profile.IsEnabled)
         {
@@ -2017,6 +2017,17 @@ public partial class MainWindow : Window
     private static bool HasValidFolder(ChatSession chat) =>
         !string.IsNullOrWhiteSpace(chat.FolderPath) && Directory.Exists(chat.FolderPath);
 
+    private static void RegisterRagAttachments(ChatSession chat, IEnumerable<SelectedAttachment> attachments)
+    {
+        chat.RagAttachments ??= [];
+        foreach (var attachment in attachments)
+        {
+            if (attachment.IsImage) continue;
+            if (chat.RagAttachments.Any(existing => string.Equals(existing.Path, attachment.Path, StringComparison.OrdinalIgnoreCase))) continue;
+            chat.RagAttachments.Add(attachment);
+        }
+    }
+
     private void RefreshToolsAvailability()
     {
         var key = ModelPicker.SelectedKey;
@@ -2474,6 +2485,10 @@ public partial class MainWindow : Window
 
             var images = resendMessage?.Images?.ToList() ?? [];
             var prompt = visibleText;
+            var hasValidFolder = HasValidFolder(chat);
+            var ragActiveForRequest = hasValidFolder && chat.RagEnabled && !string.IsNullOrWhiteSpace(visibleText);
+            if (hasValidFolder && resendMessage is null && attachments.Length > 0)
+                RegisterRagAttachments(chat, attachments);
             if (resendMessage is null)
             {
                 foreach (var attachment in attachments)
@@ -2483,6 +2498,11 @@ public partial class MainWindow : Window
                     {
                         var bytes = await File.ReadAllBytesAsync(attachment.Path, token);
                         images.Add(Convert.ToBase64String(bytes));
+                    }
+                    else if (ragActiveForRequest)
+                    {
+                        // Dokument jest przekazywany do modelu przez RAG (wspólnie z folderem), bez duplikowania pełnej treści.
+                        continue;
                     }
                     else if (attachment.IsPdf)
                     {
@@ -2538,8 +2558,7 @@ public partial class MainWindow : Window
             }
 
             var extraContext = string.Empty;
-            if (chat.RagEnabled && !string.IsNullOrWhiteSpace(visibleText) &&
-                (HasValidFolder(chat) || attachments.Length > 0))
+            if (chat.RagEnabled && hasValidFolder && !string.IsNullOrWhiteSpace(visibleText))
             {
                 if (IsActiveChat(chat)) SetConnectionState(ConnectionState.Connecting, "Przeszukuję dokumenty (RAG)…");
                 var embeddingChoice = _availableModels.FirstOrDefault(choice =>
@@ -2550,7 +2569,8 @@ public partial class MainWindow : Window
                 Func<IReadOnlyList<string>, Task<IReadOnlyList<float[]>>>? embed = string.IsNullOrWhiteSpace(embeddingModel)
                     ? null
                     : inputs => client.EmbedAsync(endpoint, embeddingModel, inputs, token);
-                extraContext = await RagService.BuildContextAsync(chat.FolderPath, attachments, visibleText, token, embed, embeddingModel);
+                var ragAttachments = (chat.RagAttachments ?? []).ToArray();
+                extraContext = await RagService.BuildContextAsync(chat.FolderPath, ragAttachments, visibleText, token, embed, embeddingModel);
             }
 
             // Zarządzanie kontekstem: gdy historia przekracza budżet, streszczamy/przycinamy najstarsze wiadomości.
@@ -2901,6 +2921,7 @@ public partial class MainWindow : Window
             {
                 var json = await File.ReadAllTextAsync(HistoryFilePath);
                 var loaded = JsonSerializer.Deserialize<List<ChatSession>>(json) ?? [];
+                foreach (var chat in loaded) chat.RagAttachments ??= [];
                 _chats.Clear();
                 _chats.AddRange(loaded.Where(chat => chat.Messages.Count > 0).OrderByDescending(chat => chat.UpdatedAt));
                 RefreshHistoryList();
@@ -3500,6 +3521,8 @@ internal sealed class ChatSession
     public string FolderAccess { get; set; } = "restricted";
     public bool ToolsEnabled { get; set; }
     public bool RagEnabled { get; set; }
+    /// <summary>Dokumenty tekstowe/PDF dołączone w trybie folderu — wchodzą do korpusu RAG w kolejnych pytaniach.</summary>
+    public List<SelectedAttachment> RagAttachments { get; set; } = [];
     public string? LastModel { get; set; }
     public Guid? LastProfileId { get; set; }
     public string? ContextSummary { get; set; }

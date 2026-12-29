@@ -153,7 +153,11 @@ Ordinary development builds are not release packages.
 
 - Keep normal compiler output in the stack's standard output directories:
   `bin/` and `obj/` for .NET, `app/build/` for Kotlin/Gradle.
-- Do not copy every build to `Releases/`.
+- Publish runnable ordinary build artifacts to
+  `artifacts/<ApplicationName>-<Phase>-<BuildID>/` (for example
+  `artifacts/PromptLama-Beta-261229002/`). They are development artifacts,
+  not milestone packages, and are ignored by Git.
+- Do not write ordinary builds to `Releases/`.
 - Do not create a mandatory `Dev Build/` archive directory.
 - Do not ZIP ordinary development builds.
 - Pre-Alpha does not create a distributable package.
@@ -168,7 +172,9 @@ framework, result and relevant test outcome.
 ## 6. Milestone package approval
 
 `Releases/` contains only owner-approved Alpha, Beta, RC and RTM
-packages.
+packages. An ordinary build or build script must never write into
+`Releases/`; entries there are created only during explicit milestone
+preparation after owner approval.
 
 The agent may recommend a milestone when its criteria appear satisfied.
 It must present:

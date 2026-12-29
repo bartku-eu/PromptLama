@@ -143,9 +143,6 @@
       <Setter Property="CornerRadius" Value="9" />
       <Setter Property="FontSize" Value="14" />
     </Style>
-    <Style Selector="Window.modern Border.card">
-      <Setter Property="CornerRadius" Value="12" />
-    </Style>
     <Style Selector="Window.modern ToggleSwitch.option /template/ Border#Track">
       <Setter Property="Background" Value="{DynamicResource C_E4E2D8}" />
       <Setter Property="BorderBrush" Value="Transparent" />
@@ -485,6 +482,7 @@
       <Setter Property="BorderBrush" Value="{DynamicResource C_E4E2D8}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="16" />
     </Style>
 
     <Style Selector="TextBox">
