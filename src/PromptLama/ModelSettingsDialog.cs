@@ -32,7 +32,7 @@ internal static class ModelSettingsDialog
 
         TextBox Field(object? value, string placeholder)
         {
-            var box = new TextBox { Text = value is null ? string.Empty : Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty, Watermark = placeholder };
+            var box = new TextBox { Text = value is null ? string.Empty : Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty, PlaceholderText = placeholder };
             return box;
         }
 

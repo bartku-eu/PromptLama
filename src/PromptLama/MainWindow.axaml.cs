@@ -78,7 +78,6 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _historyHoldTimer = new() { Interval = TimeSpan.FromMilliseconds(600) };
     private ListBoxItem? _historyHoldItem;
     private ChatSession? _historyHoldChat;
-    private bool _historyHoldTriggered;
     private readonly List<ModelChoice> _availableModels = [];
     private readonly Dictionary<Guid, ProfileRuntime> _profileRuntimes = [];
     private readonly Dictionary<string, HashSet<string>> _capabilitiesByModel = new(StringComparer.OrdinalIgnoreCase);
@@ -142,7 +141,6 @@ public partial class MainWindow : Window
         {
             _historyHoldTimer.Stop();
             if (_historyHoldItem is null || _historyHoldChat is null) return;
-            _historyHoldTriggered = true;
             var chat = _historyHoldChat;
             var item = _historyHoldItem;
             CancelHistoryHold();
@@ -236,10 +234,17 @@ public partial class MainWindow : Window
 
     private async void RefreshModels_Click(object? sender, RoutedEventArgs e) => await RefreshModelsAsync();
 
+    private void SetChatTitlebarVisible(bool visible)
+    {
+        ChatTitle.IsVisible = visible;
+        TitlebarModelPanel.IsVisible = visible;
+    }
+
     private void Settings_Click(object? sender, RoutedEventArgs e)
     {
         ChatView.IsVisible = false;
         SettingsView.IsVisible = true;
+        SetChatTitlebarVisible(false);
         HideSettingsStatus();
         ShowSettingsCategory(_activeSettingsCategory);
         RefreshProfilesUi();
@@ -262,6 +267,7 @@ public partial class MainWindow : Window
     {
         SettingsView.IsVisible = false;
         ChatView.IsVisible = true;
+        SetChatTitlebarVisible(true);
         if (_conversation.Count > 0) RenderChatMessages(_activeChat);
     }
 
@@ -409,8 +415,12 @@ public partial class MainWindow : Window
     {
         if (ProfileListPanel is null) return;
         ProfileListPanel.Children.Clear();
-        foreach (var profile in _settings.Profiles)
-            ProfileListPanel.Children.Add(CreateProfileCard(profile));
+        for (var index = 0; index < _settings.Profiles.Count; index++)
+        {
+            if (index > 0)
+                ProfileListPanel.Children.Add(new Border { Height = 1, Background = ThemeManager.BrushFor("#EDEBE0") });
+            ProfileListPanel.Children.Add(CreateProfileCard(_settings.Profiles[index]));
+        }
     }
 
     private Border CreateProfileCard(OllamaProfile profile)
@@ -419,12 +429,7 @@ public partial class MainWindow : Window
         var runtimeExisted = _profileRuntimes.ContainsKey(profile.Id);
         var dotColor = runtime.Reachable switch { true => "#5E8C2C", false => "#B04637", _ => "#B3B1A2" };
 
-        var card = new Border();
-        card.Classes.Add("card");
-        if (profile.IsEnabled)
-        {
-            card.BorderBrush = ThemeManager.BrushFor("#CBE59B");
-        }
+        var card = new Border { Padding = new Thickness(0, 10, 0, 10) };
 
         var layout = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         var left = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
@@ -1297,6 +1302,7 @@ public partial class MainWindow : Window
         AttachmentLabel.IsVisible = false;
         SettingsView.IsVisible = false;
         ChatView.IsVisible = true;
+        SetChatTitlebarVisible(true);
         SetComposerMode(false);
         UpdateFolderUi();
         WelcomeDescription.Text = _isPrivateMode
@@ -1869,7 +1875,65 @@ public partial class MainWindow : Window
                 (extra, "IconCapGeneric", extra.ToUpperInvariant(), $"Możliwość zgłoszona przez model: {extra}."), true));
         }
 
+        ModelPicker.SetCustomToolTip(ModelPicker.SelectedChoice is null && available.Count == 0
+            ? null
+            : BuildCapabilitiesToolTip(available));
         UpdateOptionAvailability(available);
+    }
+
+    private Control BuildCapabilitiesToolTip(HashSet<string> available)
+    {
+        var panel = new StackPanel { Width = 376, Spacing = 8 };
+        panel.Children.Add(new TextBlock
+        {
+            Text = "MOŻLIWOŚCI MODELU", FontSize = 10, LetterSpacing = 1,
+            Foreground = ThemeManager.BrushFor("#7A7A6E")
+        });
+
+        void AddRow(string title, string description, string geometryKey, string colorHex, bool supported)
+        {
+            var accent = Color.Parse(colorHex);
+            var icon = new Avalonia.Controls.Shapes.Path
+            {
+                Data = TryGetGeometry(geometryKey),
+                Width = 17, Height = 17, Stretch = Stretch.Uniform,
+                Stroke = supported ? new SolidColorBrush(accent) : new SolidColorBrush(Color.Parse("#B9B7AA")),
+                StrokeThickness = 2.2, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round,
+                VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 1, 0, 0)
+            };
+            var text = new StackPanel { Spacing = 1 };
+            text.Children.Add(new TextBlock
+            {
+                Text = title, FontSize = 11, FontWeight = FontWeight.Bold,
+                Foreground = ThemeManager.BrushFor("#1B1B16")
+            });
+            text.Children.Add(new TextBlock
+            {
+                Text = supported ? description : "Model nie zgłasza tej możliwości.",
+                FontSize = 11, TextWrapping = TextWrapping.Wrap,
+                Foreground = ThemeManager.BrushFor("#5A5A4E")
+            });
+            var row = new Grid
+            {
+                ColumnDefinitions = new ColumnDefinitions("20,*"), ColumnSpacing = 8,
+                Opacity = supported ? 1 : 0.48
+            };
+            row.Children.Add(icon);
+            Grid.SetColumn(text, 1);
+            row.Children.Add(text);
+            panel.Children.Add(row);
+        }
+
+        foreach (var capability in CapabilityDefinitions)
+        {
+            var color = CapabilityColors.TryGetValue(capability.Key, out var accent) ? accent : CapabilityColors["generic"];
+            AddRow(capability.Title, capability.Description, capability.GeometryKey, color, available.Contains(capability.Key));
+        }
+        var known = CapabilityDefinitions.Select(definition => definition.Key).Append("completion").ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var extra in available.Where(key => !known.Contains(key)).OrderBy(key => key, StringComparer.OrdinalIgnoreCase))
+            AddRow(extra.ToUpperInvariant(), $"Możliwość zgłoszona przez model: {extra}.", "IconCapGeneric",
+                CapabilityColors["generic"], true);
+        return panel;
     }
 
     /// <summary>
@@ -1960,7 +2024,7 @@ public partial class MainWindow : Window
         var badge = new Border
         {
             Width = 22,
-            Height = 42,
+            Height = 36,
             Background = Brushes.Transparent,
             Child = circle,
             HorizontalAlignment = HorizontalAlignment.Center,
@@ -3044,7 +3108,6 @@ public partial class MainWindow : Window
         CancelHistoryHold();
         _historyHoldItem = item;
         _historyHoldChat = chat;
-        _historyHoldTriggered = false;
         _historyHoldTimer.Start();
     }
 

@@ -1,6 +1,6 @@
 # Biblioteki i dane zewnętrzne
 
-Kod PromptLama korzysta z następujących projektów. Ich licencje pozostają niezależne od autorstwa aplikacji BARTKU Dev Studio:
+Kod PromptLama korzysta z następujących projektów. Ich licencje pozostają niezależne od autorstwa aplikacji BARTKU.EU:
 
 | Składnik | Przeznaczenie | Licencja / źródło |
 |---|---|---|

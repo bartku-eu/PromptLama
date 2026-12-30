@@ -1,9 +1,9 @@
 {
-  "date": "2026-12-29",
-  "sequence": 2,
-  "buildId": "261229002",
-  "versionCode": 2,
-  "phase": "Beta",
-  "versionName": "Beta-261229002",
+  "date": "2026-12-30",
+  "sequence": 18,
+  "buildId": "261230018",
+  "versionCode": 20,
+  "phase": "RC",
+  "versionName": "RC-261230018",
   "lastResult": "allocated"
 }

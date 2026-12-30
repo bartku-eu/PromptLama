@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  Status: <strong>Beta</strong> — przygotowania do RC i RTM · Build <strong>261229002</strong> · Windows 10/11 x64 + Linux x64
+  Status: <strong>RC</strong> · Build <strong>261230018</strong> · Windows 10/11 x64 · framework-dependent + self-contained
 </p>
 
 <p align="center">
@@ -23,6 +23,10 @@
 | Lista modeli | Profile |
 | --- | --- |
 | <img src="docs/screenshots/retro-light-models.png" alt="Lista modeli PromptLama" width="440" /> | <img src="docs/screenshots/retro-light-profiles.png" alt="Profile w Ustawieniach PromptLama" width="440" /> |
+
+| Tooltip możliwości modelu | O aplikacji |
+| --- | --- |
+| <img src="docs/screenshots/retro-light-capabilities.png" alt="Tooltip możliwości modelu" width="440" /> | <img src="docs/screenshots/retro-light-about.png" alt="O aplikacji PromptLama" width="440" /> |
 
 | Ekran startowy | ModernLama Dark |
 | --- | --- |
@@ -41,6 +45,7 @@
 ## Funkcje
 
 - **Czat z Ollama:** strumieniowane odpowiedzi, zatrzymywanie generowania, automatyczne tytuły rozmów, regenerowanie oraz edycja i ponowne wysłanie wiadomości.
+- **Kompaktowy interfejs bez belki czatu:** tytuł rozmowy i wybór modelu są w 36-DIP pasku tytułu okna; możliwości modelu pokazuje tooltip po najechaniu, a przycisk odświeżania szybko przeładowuje listę modeli.
 - **Wiele profili:** lokalna Ollama (domyślny serwer, własny adres lub wiele serwerów) i **Ollama Cloud** (klucz API Bearer); profile można dodawać, testować, edytować, usuwać i włączać niezależnie.
 - **Modele:** lista z wyszukiwarką, etykietą profilu, ikoną chmury, ulubionymi i filtrowaniem; domyślny model nowej rozmowy; historia pamięta model i profil.
 - **Parametry generowania:** `num_ctx`, temperatura, `top_p`, `top_k`, `seed` oraz nadpisania per model; licznik kontekstu i automatyczne streszczanie/przycinanie historii.
@@ -50,7 +55,9 @@
 - **Kolejka promptów:** dodawanie promptów podczas generowania, edycja, usuwanie i wstrzymywanie kolejki.
 - **Tryb prywatny NOIR:** rozmowa nie trafia do historii i znika po zamknięciu aplikacji.
 - **Motywy:** RetroLama i ModernLama w wersjach jasnej/ciemnej oraz tryb systemowy; interfejs w języku polskim.
+- **Dane lokalne i prywatność:** rozmowy i ustawienia są przechowywane lokalnie. Tryb lokalny wysyła dane tylko do wskazanego serwera Ollama; przy Ollama Cloud prompty, odpowiedzi i załączniki trafiają do `ollama.com`. Brak telemetrii i reklam.
 - **Historia i eksport:** lokalna historia, zmiana nazwy, usuwanie, eksport/import JSON oraz eksport rozmowy do Markdown lub PDF.
+- **Ustawienia:** kompaktowy sidebar, płaska lista profili, jednolite kontrolki formularzy 36 DIP oraz panel „O aplikacji” z linkami do `bartku.eu` i `github.bartku.eu`.
 
 ## Technologia
 
@@ -68,24 +75,30 @@ Komunikacja z Ollama przez natywne HTTP API (`/api/tags`, `/api/show`, `/api/cha
 
 ## Uruchomienie
 
-Wymagany .NET 10 SDK oraz Windows 10/11 x64 lub Linux x64. Do pracy lokalnej potrzebna jest działająca Ollama z co najmniej jednym modelem; do pracy w chmurze konto Ollama Cloud i klucz API.
+Do zbudowania wymagany jest .NET 10 SDK. Do uruchomienia paczki RC wymagany jest Windows 10/11 x64: wariant framework-dependent potrzebuje .NET 10 Runtime x64 (`Microsoft.NETCore.App`), a wariant self-contained zawiera runtime w sobie. Do pracy lokalnej potrzebna jest działająca Ollama z co najmniej jednym modelem; do pracy w chmurze konto Ollama Cloud i klucz API.
+
+## Paczka RC (Build 261230018)
+
+- **Cel:** Windows x64, release candidate.
+- **Warianty:** `windows-x64-fd` (framework-dependent) i `windows-x64-sc` (self-contained), przygotowane lokalnie w `Releases/PromptLama-RC-261230018/` (niezacommitowane; repozytorium pozostaje prywatne i nie opublikowano publicznego GitHub Release).
+- **Weryfikacja:** zbudowane i przetestowane na Linuxie (27/27 testów, zrzuty Avalonia.Headless); realne uruchomienie na Windows oczekuje na potwierdzenie właściciela. Linux nie jest częścią tej paczki RC.
 
 ```bash
-python3 tools/allocate_build_id.py --phase Beta
-dotnet build PromptLama.sln -c Release -p:BuildId=<ID> -p:BuildPhase=Beta
-dotnet test tests/PromptLama.Tests/PromptLama.Tests.csproj -c Release --no-build -p:BuildId=<ID> -p:BuildPhase=Beta
+python3 tools/allocate_build_id.py --phase RC
+dotnet build PromptLama.sln -c Release -p:BuildId=<ID> -p:BuildPhase=RC
+dotnet test tests/PromptLama.Tests/PromptLama.Tests.csproj -c Release --no-build -p:BuildId=<ID> -p:BuildPhase=RC
 ```
 
 ```powershell
-pwsh ./tools/build.ps1 -Configuration Release -Phase Beta
-# wynik: artifacts/PromptLama-Beta-<BuildID>/ (nigdy Releases/)
+pwsh ./tools/build.ps1 -Configuration Release -Phase RC
+# wynik: artifacts/PromptLama-RC-<BuildID>/ (nigdy Releases/)
 ```
 
-Dane aplikacji: `%LOCALAPPDATA%\PromptLama` (Windows) lub `~/.local/share/PromptLama` (Linux). W Ustawieniach → Profile wybierz typ **Lokalna Ollama** albo **Ollama Cloud**, zapisz profil i wybierz model w polu u góry czatu. Tryb lokalny nie wysyła danych poza wskazany serwer Ollama; po włączeniu Ollama Cloud prompty, odpowiedzi i fragmenty dokumentów z RAG są przesyłane do `ollama.com`. Aplikacja nie zawiera telemetrii ani reklam.
+Dane aplikacji: `%LOCALAPPDATA%\PromptLama` (Windows) lub `~/.local/share/PromptLama` (Linux). W Ustawieniach → Profile wybierz typ **Lokalna Ollama** albo **Ollama Cloud**, zapisz profil i wybierz model w pasku tytułu okna. Najedź na wybór modelu, aby zobaczyć tooltip z możliwościami. Tryb lokalny nie wysyła danych poza wskazany serwer Ollama; po włączeniu Ollama Cloud prompty, odpowiedzi, załączniki i fragmenty dokumentów z RAG są przesyłane do `ollama.com`. Aplikacja nie zawiera telemetrii ani reklam.
 
 ## Ograniczenia
 
-- Weryfikacja Windows 11 / Surface Go 2 i pełny cykl RC pozostają do zamknięcia. Wybrane funkcje (Thinking, Web Search, Tools, Vision) zależą od możliwości modelu. Przesyłanie klucza API do Ollama Cloud wymaga zaufania do `ollama.com`.
+- RC Build 261230018 został zbudowany i przetestowany headless na Linuxie; realna weryfikacja Windows 11 / Surface Go 2 jest jeszcze do zamknięcia. Linux nie jest częścią tej paczki RC. Wybrane funkcje (Thinking, Web Search, Tools, Vision) zależą od możliwości modelu. Przesyłanie klucza API, promptów i załączników do Ollama Cloud wymaga zaufania do `ollama.com`.
 
 ## Dokumentacja
 
@@ -95,4 +108,4 @@ Dane aplikacji: `%LOCALAPPDATA%\PromptLama` (Windows) lub `~/.local/share/Prompt
 
 MIT — zobacz [LICENSE](LICENSE). Kod aplikacji jest udostępniany na licencji MIT; biblioteki zewnętrzne i czcionki zachowują własne licencje wymienione w [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-© 2026 Bartosz Kuźduba · [github.com/bartku-eu](https://github.com/bartku-eu)
+© 2026 Bartosz Kuźduba · [bartku.eu](https://bartku.eu) · [github.bartku.eu](https://github.bartku.eu)

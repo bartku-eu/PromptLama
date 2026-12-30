@@ -27,15 +27,20 @@ public sealed class ModelPickerControl : UserControl
 {
     private static readonly Geometry CloudGeometry = StreamGeometry.Parse(
         "M 6,18 C 3.6,18 1.5,16 1.5,13.5 C 1.5,11.2 3.2,9.3 5.5,9 C 6.2,5.9 9,3.5 12.4,3.5 C 16.2,3.5 19.4,6.3 19.8,10 C 21.6,10.7 23,12.4 23,14.5 C 23,16.4 21.5,18 19.6,18 Z");
+    private static readonly Geometry StarGeometry = StreamGeometry.Parse(
+        "M 12,2.5 L 14.9,8.6 L 21.6,9.5 L 16.7,14.2 L 17.9,20.9 L 12,17.7 L 6.1,20.9 L 7.3,14.2 L 2.4,9.5 L 9.1,8.6 Z");
 
     private readonly Button _trigger;
     private readonly TextBlock _selectedText;
-    private readonly TextBlock _selectedStar;
+    private readonly Avalonia.Controls.Shapes.Path _selectedStar;
     private readonly Avalonia.Controls.Shapes.Path _selectedCloud;
     private readonly Image _brandImage;
     private readonly Avalonia.Controls.Shapes.Path _chevronPath;
     private readonly Popup _popup;
     private readonly Border _popupBorder;
+    private readonly Popup _capabilitiesPopup;
+    private readonly ContentControl _capabilitiesHost;
+    private readonly DispatcherTimer _capabilitiesTimer = new() { Interval = TimeSpan.FromMilliseconds(350) };
     private readonly TextBox _searchBox;
     private readonly StackPanel _rowsPanel;
     private readonly ScrollViewer _scrollViewer;
@@ -45,6 +50,7 @@ public sealed class ModelPickerControl : UserControl
     private string? _selectedUnavailableLabel;
     private string _emptyText = "Brak modeli";
     private bool _showBrandIcon = true;
+    private Control? _customToolTip;
 
     public string AutoOptionText { get; set; } = string.Empty;
     public double PopupMinWidth { get; set; }
@@ -70,6 +76,33 @@ public sealed class ModelPickerControl : UserControl
         set { _showBrandIcon = value; UpdateBrandVisibility(); }
     }
 
+    public bool Compact
+    {
+        get => _trigger.Classes.Contains("compact");
+        set => _trigger.Classes.Set("compact", value);
+    }
+
+    public bool Titlebar
+    {
+        get => _trigger.Classes.Contains("titlebar");
+        set
+        {
+            _trigger.Classes.Set("titlebar", value);
+            _selectedText.FontSize = value ? 12.5 : 14;
+            _brandImage.Width = _brandImage.Height = value ? 16 : 18;
+            _brandImage.Margin = value ? new Thickness(0, 0, 6, 0) : new Thickness(0, 0, 8, 0);
+        }
+    }
+
+    /// <summary>Zawartość panelu capabilities pokazywanego przy najechaniu na wybór modelu.</summary>
+    public void SetCustomToolTip(Control? tip)
+    {
+        _customToolTip = tip;
+        if (tip is null) HideCapabilitiesTip();
+        else if (_capabilitiesPopup.IsOpen) _capabilitiesHost.Content = tip;
+        UpdateTrigger();
+    }
+
     public ModelPickerControl()
     {
         _brandImage = new Image
@@ -88,15 +121,19 @@ public sealed class ModelPickerControl : UserControl
         _selectedCloud = new Avalonia.Controls.Shapes.Path
         {
             Data = CloudGeometry, Fill = ThemeManager.BrushFor("#3E7CB1"),
-            Width = 15, Height = 15, Stretch = Stretch.Uniform,
+            Width = 14, Height = 11, Stretch = Stretch.Uniform,
             Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Center,
             IsVisible = false, IsHitTestVisible = false
         };
 
-        _selectedStar = new TextBlock
+        _selectedStar = new Avalonia.Controls.Shapes.Path
         {
-            Text = "★", FontSize = 13, Margin = new Thickness(6, 0, 0, 0),
-            VerticalAlignment = VerticalAlignment.Center, IsVisible = false
+            Data = StarGeometry, Fill = ThemeManager.BrushFor("#C08A2E"),
+            Width = 11, Height = 11, Stretch = Stretch.Uniform,
+            Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            IsVisible = false, IsHitTestVisible = false
         };
 
         _chevronPath = new Avalonia.Controls.Shapes.Path
@@ -164,6 +201,7 @@ public sealed class ModelPickerControl : UserControl
         {
             PlacementTarget = this,
             IsLightDismissEnabled = true,
+            VerticalOffset = 4,
             Child = _popupBorder
         };
         _popup.Closed += (_, _) =>
@@ -171,9 +209,31 @@ public sealed class ModelPickerControl : UserControl
             if (!string.IsNullOrEmpty(_searchBox.Text)) _searchBox.Text = string.Empty;
         };
 
+        _capabilitiesHost = new ContentControl { IsHitTestVisible = false };
+        var capabilitiesBorder = new Border { Child = _capabilitiesHost, IsHitTestVisible = false };
+        capabilitiesBorder.Classes.Add("capabilitiesPopup");
+        _capabilitiesPopup = new Popup
+        {
+            PlacementTarget = this,
+            Placement = PopupPlacement,
+            IsLightDismissEnabled = false,
+            Focusable = false,
+            VerticalOffset = 4,
+            HorizontalOffset = 26,
+            Child = capabilitiesBorder
+        };
+        _capabilitiesTimer.Tick += (_, _) =>
+        {
+            _capabilitiesTimer.Stop();
+            ShowCapabilitiesTip();
+        };
+        _trigger.PointerEntered += (_, _) => QueueCapabilitiesTip();
+        _trigger.PointerExited += (_, _) => HideCapabilitiesTip();
+
         var root = new Grid();
         root.Children.Add(_trigger);
         root.Children.Add(_popup);
+        root.Children.Add(_capabilitiesPopup);
         Content = root;
         RefreshTheme();
         UpdateTrigger();
@@ -238,7 +298,7 @@ public sealed class ModelPickerControl : UserControl
     public void RefreshTheme()
     {
         _chevronPath.Stroke = ThemeManager.BrushFor("#1B1B16");
-        _selectedStar.Foreground = ThemeManager.BrushFor("#C08A2E");
+        _selectedStar.Fill = ThemeManager.BrushFor("#C08A2E");
         _selectedCloud.Fill = ThemeManager.BrushFor("#3E7CB1");
         UpdateTrigger();
         if (_popup.IsOpen) RebuildRows();
@@ -274,13 +334,37 @@ public sealed class ModelPickerControl : UserControl
         _selectedText.Foreground = ThemeManager.BrushFor(
             !hasSelection && string.IsNullOrEmpty(AutoOptionText) ? "#7A7A6E" : hasSelection && choice is null ? "#B04637" : "#1B1B16");
         _selectedText.FontWeight = hasSelection ? FontWeight.SemiBold : FontWeight.Normal;
-        ToolTip.SetTip(_trigger, choice is not null
-            ? $"{choice.Model}\nProfil: {choice.ProfileName}{(choice.IsCloud ? " (chmura)" : string.Empty)}\nKliknij, aby zmienić model"
-            : _selectedKey is not null ? _selectedText.Text : "Wybierz model");
+        ToolTip.SetTip(_trigger, _customToolTip is not null
+            ? null
+            : choice is not null
+                ? $"{choice.Model}\nProfil: {choice.ProfileName}{(choice.IsCloud ? " (chmura)" : string.Empty)}\nKliknij, aby zmienić model"
+                : _selectedKey is not null ? _selectedText.Text : "Wybierz model");
+    }
+
+    private void QueueCapabilitiesTip()
+    {
+        if (_customToolTip is null) return;
+        _capabilitiesTimer.Stop();
+        _capabilitiesTimer.Start();
+    }
+
+    private void HideCapabilitiesTip()
+    {
+        _capabilitiesTimer.Stop();
+        if (_capabilitiesPopup.IsOpen) _capabilitiesPopup.IsOpen = false;
+    }
+
+    private void ShowCapabilitiesTip()
+    {
+        if (_customToolTip is null || _popup.IsOpen) return;
+        _capabilitiesHost.Content = _customToolTip;
+        _capabilitiesPopup.Placement = PopupPlacement;
+        _capabilitiesPopup.IsOpen = true;
     }
 
     private void TogglePopup()
     {
+        HideCapabilitiesTip();
         if (_popup.IsOpen)
         {
             _popup.IsOpen = false;
@@ -331,15 +415,17 @@ public sealed class ModelPickerControl : UserControl
     {
         var isFavorite = choice is not null && _favoriteKeys.Contains(choice.Key);
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"), VerticalAlignment = VerticalAlignment.Center };
-        var star = new TextBlock
+        var starHost = new Grid { Width = 18, Height = 18, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
+        if (isFavorite)
         {
-            Text = isFavorite ? "★" : string.Empty,
-            Width = 18,
-            FontSize = 14,
-            Foreground = ThemeManager.BrushFor("#C08A2E"),
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        grid.Children.Add(star);
+            starHost.Children.Add(new Avalonia.Controls.Shapes.Path
+            {
+                Data = StarGeometry, Fill = ThemeManager.BrushFor("#C08A2E"),
+                Width = 11, Height = 11, Stretch = Stretch.Uniform,
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+            });
+        }
+        grid.Children.Add(starHost);
 
         var name = new TextBlock
         {
@@ -363,7 +449,8 @@ public sealed class ModelPickerControl : UserControl
             profileHost.Children.Add(new Avalonia.Controls.Shapes.Path
             {
                 Data = CloudGeometry, Fill = ThemeManager.BrushFor("#3E7CB1"),
-                Width = 13, Height = 13, Stretch = Stretch.Uniform, VerticalAlignment = VerticalAlignment.Center
+                Width = 14, Height = 11, Stretch = Stretch.Uniform,
+                VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center
             });
         }
         profileHost.Children.Add(new TextBlock

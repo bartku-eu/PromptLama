@@ -150,10 +150,23 @@ public class ProjectPolicyTests
             setter => (string?)setter.Attribute("Value"));
         Assert.Equal("10", setters["CornerRadius"]);
         Assert.Equal("16", setters["Padding"]);
+
+        var compactPicker = styles.Single(style => (string?)style.Attribute("Selector") == "Button.modelPicker.compact");
+        var compactHeight = compactPicker.Elements(av + "Setter")
+            .Single(setter => (string?)setter.Attribute("Property") == "Height");
+        Assert.Equal("36", (string?)compactHeight.Attribute("Value"));
+
+        var newChat = styles.Single(style => (string?)style.Attribute("Selector") == "Button.newchat");
+        var newChatRadius = newChat.Elements(av + "Setter").Single(setter => (string?)setter.Attribute("Property") == "CornerRadius");
+        Assert.Equal("12", (string?)newChatRadius.Attribute("Value"));
+
+        var titlebarPicker = styles.Single(style => (string?)style.Attribute("Selector") == "Button.modelPicker.titlebar");
+        var titlebarHeight = titlebarPicker.Elements(av + "Setter").Single(setter => (string?)setter.Attribute("Property") == "Height");
+        Assert.Equal("28", (string?)titlebarHeight.Attribute("Value"));
     }
 
     [Fact]
-    public void WindowContract_UsesThirtySixDipTitleBarAndNoLegacyCardPadding()
+    public void WindowContract_UsesHeaderlessTitleBarLayout()
     {
         var windowPath = Path.Combine(RepoRoot, "src", "PromptLama", "MainWindow.axaml");
         var document = XDocument.Load(windowPath);
@@ -161,15 +174,111 @@ public class ProjectPolicyTests
         var window = document.Root!;
 
         Assert.Equal("36", (string?)window.Attribute("ExtendClientAreaTitleBarHeightHint"));
-        Assert.Contains(window.Descendants(av + "Grid"), grid => (string?)grid.Attribute("RowDefinitions") == "36,*");
         var text = File.ReadAllText(windowPath);
         Assert.DoesNotContain("Padding=\"22\"", text);
+        Assert.DoesNotContain("Lokalny czat z Ollama", text);
 
-        var captionGroup = window.Descendants(av + "StackPanel").FirstOrDefault(stack =>
-            (string?)stack.Attribute("Grid.Column") == "1" &&
-            (string?)stack.Attribute("Margin") == "0,0,4,0" &&
-            stack.Elements(av + "Button").Any(button => ((string?)button.Attribute("Classes") ?? string.Empty).Contains("caption")));
-        Assert.NotNull(captionGroup);
+        var titlebar = window.Descendants(av + "Grid").FirstOrDefault(grid =>
+            (string?)grid.Attribute("Grid.Row") == "0" &&
+            (string?)grid.Attribute("Grid.Column") == "1" &&
+            (string?)grid.Attribute("ColumnDefinitions") == "*,Auto,Auto");
+        Assert.NotNull(titlebar);
+        var title = titlebar!.Descendants(av + "TextBlock").Single(element => (string?)element.Attribute("Name") == "ChatTitle");
+        Assert.Equal("17", (string?)title.Attribute("FontSize"));
+        Assert.Equal("Left", (string?)title.Attribute("HorizontalAlignment"));
+        Assert.Equal("8,0,16,0", (string?)title.Attribute("Margin"));
+
+        var picker = titlebar.Descendants().Single(element => (string?)element.Attribute("Name") == "ModelPicker");
+        Assert.Equal("True", (string?)picker.Attribute("Compact"));
+        Assert.Equal("True", (string?)picker.Attribute("Titlebar"));
+        Assert.Equal("False", (string?)picker.Attribute("ShowBrandIcon"));
+
+        var refresh = titlebar.Descendants(av + "Button").Single(element => (string?)element.Attribute("Name") == "ConnectionButton");
+        Assert.Equal("24", (string?)refresh.Attribute("Width"));
+        Assert.Equal("24", (string?)refresh.Attribute("Height"));
+
+        var chatView = window.Descendants(av + "Grid").Single(element => (string?)element.Attribute("Name") == "ChatView");
+        Assert.Equal("*,Auto", (string?)chatView.Attribute("RowDefinitions"));
+        Assert.DoesNotContain(chatView.Descendants(av + "Border"), border =>
+            border.Descendants(av + "TextBlock").Any(textBlock => (string?)textBlock.Attribute("Name") == "ChatTitle"));
+
+        var newChat = window.Descendants(av + "Button").Single(element => (string?)element.Attribute("Name") == "NewChatButton");
+        Assert.Equal("0,10,0,0", (string?)newChat.Attribute("Margin"));
+        var brand = window.Descendants(av + "Image").Single(element => (string?)element.Attribute("Name") == "BrandIcon");
+        Assert.Equal("18", (string?)brand.Attribute("Width"));
+        Assert.Equal("18", (string?)brand.Attribute("Height"));
+        var rootGrid = window.Elements(av + "Grid").Single();
+        Assert.Equal("284,*", (string?)rootGrid.Attribute("ColumnDefinitions"));
+
+        var sidebarGrid = window.Descendants(av + "Grid").Single(element => (string?)element.Attribute("Margin") == "9,0,7,16");
+        Assert.Equal("Auto,Auto,Auto,*", (string?)sidebarGrid.Attribute("RowDefinitions"));
+        var settings = sidebarGrid.Descendants(av + "Button").Single(element => (string?)element.Attribute("Name") == "SettingsButton");
+        Assert.Equal("Right", (string?)settings.Attribute("HorizontalAlignment"));
+        Assert.Equal("28", (string?)settings.Attribute("Width"));
+        Assert.Equal("28", (string?)settings.Attribute("Height"));
+        Assert.Empty(settings.Descendants(av + "TextBlock"));
+        Assert.DoesNotContain(sidebarGrid.Descendants(av + "TextBlock"), block => (string?)block.Attribute("Text") == "Ustawienia");
+    }
+
+    [Fact]
+    public void SettingsContract_UsesFlatProfilesUniformHeightsAndFramelessBack()
+    {
+        var windowPath = Path.Combine(RepoRoot, "src", "PromptLama", "MainWindow.axaml");
+        var document = XDocument.Load(windowPath);
+        XNamespace av = "https://github.com/avaloniaui";
+        var root = document.Root!;
+
+        var back = root.Descendants(av + "Button").Single(button => ((string?)button.Attribute("Content") ?? string.Empty).Contains("Wróć do rozmowy"));
+        Assert.Contains("nav", (string?)back.Attribute("Classes") ?? string.Empty);
+        Assert.DoesNotContain("ghost", (string?)back.Attribute("Classes") ?? string.Empty);
+        Assert.Equal("36", (string?)back.Attribute("Height"));
+
+        ControlElement(root, av, "ComboBox", "ThemePicker", expectedHeight: "36");
+        ControlElement(root, av, "TextBox", "NicknameInput", expectedHeight: "36");
+        var defaultPicker = root.Descendants().Single(element => (string?)element.Attribute("Name") == "DefaultModelPicker");
+        Assert.Equal("True", (string?)defaultPicker.Attribute("Compact"));
+        var overridePicker = root.Descendants().Single(element => (string?)element.Attribute("Name") == "OverrideModelPicker");
+        Assert.Equal("True", (string?)overridePicker.Attribute("Compact"));
+        foreach (var name in new[] { "SaveGenerationDefaultsButton", "EditOverrideButton", "OverridesExpanderButton", "ClearOverrideButton", "AddProfileButton", "ProfileSaveButton", "ProfileTestButton", "ProfileCancelButton" })
+            ControlElement(root, av, "Button", name, expectedHeight: "36");
+
+        var profileList = root.Descendants(av + "StackPanel").Single(element => (string?)element.Attribute("Name") == "ProfileListPanel");
+        Assert.Equal("0", (string?)profileList.Attribute("Spacing"));
+        var grid = root.Descendants(av + "Grid").Single(element => (string?)element.Attribute("Grid.Row") == "1" && (string?)element.Attribute("ColumnDefinitions") == "196,*");
+        var nav = grid.Elements(av + "StackPanel").Single(element => (string?)element.Attribute("Grid.Column") == "0");
+        Assert.Equal("34,8,10,24", (string?)nav.Attribute("Margin"));
+        var content = grid.Elements(av + "ScrollViewer").Single(element => (string?)element.Attribute("Grid.Column") == "1");
+        Assert.Equal("10,8,34,26", (string?)content.Attribute("Margin"));
+    }
+
+    [Fact]
+    public void AboutContract_ListsRealLinksAndCloudDataDisclosure()
+    {
+        var windowPath = Path.Combine(RepoRoot, "src", "PromptLama", "MainWindow.axaml");
+        var document = XDocument.Load(windowPath);
+        XNamespace av = "https://github.com/avaloniaui";
+        var root = document.Root!;
+
+        var links = root.Descendants(av + "HyperlinkButton")
+            .Where(link => ((string?)link.Attribute("NavigateUri") ?? string.Empty).Contains("bartku.eu", StringComparison.OrdinalIgnoreCase))
+            .Select(link => (Content: (string?)link.Attribute("Content"), Uri: (string?)link.Attribute("NavigateUri")))
+            .ToList();
+        Assert.Contains(("bartku.eu", "https://bartku.eu"), links);
+        Assert.Contains(("github.bartku.eu", "https://github.bartku.eu"), links);
+
+        var aboutText = string.Join("\n", root.Descendants(av + "TextBlock").Select(item => (string?)item.Attribute("Text") ?? string.Empty));
+        Assert.Contains("© BARTKU.EU", aboutText);
+        Assert.DoesNotContain("BARTKU Dev Studio", aboutText);
+        Assert.DoesNotContain("zostają na Twoim komputerze", aboutText);
+        Assert.DoesNotContain("bartku.pl", aboutText);
+        Assert.Contains("Ollama Cloud", aboutText);
+        Assert.Contains("wysyłane do chmury Ollama", aboutText);
+    }
+
+    private static void ControlElement(XElement root, XNamespace av, string typeName, string name, string expectedHeight)
+    {
+        var element = root.Descendants(av + typeName).Single(item => (string?)item.Attribute("Name") == name);
+        Assert.Equal(expectedHeight, (string?)element.Attribute("Height"));
     }
 
     private static (int ExitCode, string Stdout, string Stderr) RunAllocator(string root, string phase)

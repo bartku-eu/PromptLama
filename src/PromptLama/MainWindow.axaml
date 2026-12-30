@@ -39,12 +39,24 @@
     <StreamGeometry x:Key="IconQueue">M4,7 L20,7 M4,12 L20,12 M4,17 L14,17</StreamGeometry>
   </Window.Resources>
 
-  <Grid RowDefinitions="36,*" ColumnDefinitions="300,*" Margin="{Binding WindowDecorationMargin, RelativeSource={RelativeSource AncestorType=Window}}">
+  <Grid RowDefinitions="36,*" ColumnDefinitions="284,*" Margin="{Binding WindowDecorationMargin, RelativeSource={RelativeSource AncestorType=Window}}">
 
-    <!-- Pasek tytułu / przyciski okna nad obszarem czatu -->
-    <Grid Grid.Row="0" Grid.Column="1" ColumnDefinitions="*,Auto">
-      <Border Background="Transparent" chrome:WindowDecorationProperties.ElementRole="TitleBar" />
-      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" Margin="0,0,4,0" VerticalAlignment="Center">
+    <!-- Pasek tytułu okna: tytuł rozmowy, wybór modelu, odświeżanie i przyciski okna -->
+    <Grid Grid.Row="0" Grid.Column="1" ColumnDefinitions="*,Auto,Auto">
+      <Border Grid.ColumnSpan="3" Background="Transparent" chrome:WindowDecorationProperties.ElementRole="TitleBar" />
+      <TextBlock Name="ChatTitle" Grid.Column="0" Text="Nowa rozmowa" Foreground="{DynamicResource C_1B1B16}" FontSize="17" FontWeight="Bold"
+                 HorizontalAlignment="Left" Margin="8,0,16,0" MaxWidth="520" TextTrimming="CharacterEllipsis" MaxLines="1" VerticalAlignment="Center" IsHitTestVisible="False" />
+      <StackPanel Name="CapabilityPanel" IsVisible="False" Width="0" Height="0" />
+      <StackPanel Name="TitlebarModelPanel" Grid.Column="1" Orientation="Horizontal" Spacing="2" Margin="0,0,6,0" VerticalAlignment="Center">
+        <local:ModelPickerControl Name="ModelPicker" VerticalAlignment="Center" Compact="True" Titlebar="True"
+                                  PopupMinWidth="440" PopupPlacement="BottomEdgeAlignedRight" ShowBrandIcon="False" />
+        <Button Name="ConnectionButton" Classes="iconBtn" Width="24" Height="24" Click="RefreshModels_Click"
+                ToolTip.Tip="Odśwież listę modeli">
+          <Path Name="ConnectionIcon" Width="13" Height="13" Stretch="Uniform" Stroke="{DynamicResource C_8E8E82}" StrokeThickness="1.8"
+                StrokeLineCap="Round" StrokeJoin="Round" Data="{StaticResource IconRefresh}" />
+        </Button>
+      </StackPanel>
+      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" Margin="0,0,4,0" VerticalAlignment="Center">
         <Button Classes="caption minimize" Click="MinimizeWindow_Click" ToolTip.Tip="Minimalizuj" AutomationProperties.Name="Minimalizuj okno">
           <Border Width="10" Height="1.4" Background="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" VerticalAlignment="Center" />
         </Button>
@@ -59,22 +71,24 @@
 
     <!-- Panel boczny -->
     <Border Grid.RowSpan="2" Grid.Column="0" Background="{DynamicResource C_F2F1EA}" BorderBrush="{DynamicResource C_E4E2D8}" BorderThickness="0,0,1,0">
-      <Grid Margin="18,10,14,16" RowDefinitions="Auto,Auto,Auto,*,Auto">
+      <Grid Margin="9,0,7,16" RowDefinitions="Auto,Auto,Auto,*">
 
-        <Border Height="38" Background="Transparent" chrome:WindowDecorationProperties.ElementRole="TitleBar">
-          <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" IsHitTestVisible="False">
-            <Image Name="BrandIcon" Source="/PromptLama.png" Width="32" Height="32" Stretch="Uniform" VerticalAlignment="Center" />
-            <StackPanel VerticalAlignment="Center" Spacing="0">
-              <StackPanel Orientation="Horizontal">
-                <TextBlock Text="Prompt" FontFamily="{DynamicResource PixelFont}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource C_1B1B16}" VerticalAlignment="Center" />
-                <TextBlock Text="Lama" FontFamily="{DynamicResource PixelFont}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource C_7CB342}" VerticalAlignment="Center" />
-              </StackPanel>
-              <TextBlock Text="Lokalny czat z Ollama" FontSize="12" Foreground="{DynamicResource C_6F6F63}" Margin="0,-2,0,0" />
+        <Grid Height="36" Margin="-1,0,0,0">
+          <Border Background="Transparent" chrome:WindowDecorationProperties.ElementRole="TitleBar" />
+          <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center" IsHitTestVisible="False">
+            <Image Name="BrandIcon" Source="/PromptLama.png" Width="18" Height="18" Stretch="Uniform" VerticalAlignment="Center" />
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <TextBlock Text="Prompt" FontFamily="{DynamicResource PixelFont}" FontSize="19" FontWeight="Bold" Foreground="{DynamicResource C_1B1B16}" VerticalAlignment="Center" />
+              <TextBlock Text="Lama" FontFamily="{DynamicResource PixelFont}" FontSize="19" FontWeight="Bold" Foreground="{DynamicResource C_7CB342}" VerticalAlignment="Center" />
             </StackPanel>
           </StackPanel>
-        </Border>
+          <Button Name="SettingsButton" Classes="iconBtn" Width="28" Height="28" HorizontalAlignment="Right" VerticalAlignment="Center"
+                  Click="Settings_Click" ToolTip.Tip="Ustawienia" AutomationProperties.Name="Ustawienia">
+            <Path Width="15" Height="15" Stretch="Uniform" Fill="{DynamicResource C_1B1B16}" Data="{StaticResource IconGear}" />
+          </Button>
+        </Grid>
 
-        <Button Name="NewChatButton" Grid.Row="1" Classes="newchat" Click="NewChat_Click" Height="48" Margin="0,18,0,0" HorizontalAlignment="Stretch"
+        <Button Name="NewChatButton" Grid.Row="1" Classes="newchat" Click="NewChat_Click" Height="48" Margin="0,10,0,0" HorizontalAlignment="Stretch"
                 ToolTip.Tip="Nowa rozmowa. Przytrzymaj dłużej (~0,7 s), aby rozpocząć prywatną rozmowę NOIR (niezapisywaną na dysku)."
                 AutomationProperties.HelpText="Przytrzymaj, aby rozpocząć prywatną rozmowę NOIR">
           <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -106,47 +120,16 @@
           </ListBox.ItemTemplate>
         </ListBox>
 
-        <StackPanel Grid.Row="4" Spacing="12">
-          <Border Height="1" Background="{DynamicResource C_DDDBCF}" />
-          <Button Classes="nav" Click="Settings_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="6,8">
-            <StackPanel Orientation="Horizontal" Spacing="10">
-              <Path Width="16" Height="16" Stretch="Uniform" Fill="{DynamicResource C_1B1B16}" Data="{StaticResource IconGear}" />
-              <TextBlock Text="Ustawienia" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource C_1B1B16}" />
-            </StackPanel>
-          </Button>
-        </StackPanel>
       </Grid>
     </Border>
 
     <!-- Obszar główny -->
     <Grid Grid.Row="1" Grid.Column="1">
 
-      <Grid Name="ChatView" Classes="chatSurface" RowDefinitions="Auto,*,Auto">
-
-        <!-- Nagłówek rozmowy -->
-        <Border Grid.Row="0" Padding="34,14,22,12">
-          <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Name="ChatTitle" Grid.Column="0" Text="Nowa rozmowa" Foreground="{DynamicResource C_1B1B16}" FontSize="21" FontWeight="Bold"
-                       MaxWidth="520" TextTrimming="CharacterEllipsis" MaxLines="1" VerticalAlignment="Center" />
-
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-              <StackPanel Name="CapabilityPanel" Orientation="Horizontal" Height="42" Spacing="4"
-                          VerticalAlignment="Center" />
-              <Grid Width="216" Height="42" VerticalAlignment="Center">
-                <local:ModelPickerControl Name="ModelPicker" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                                          PopupMinWidth="440" PopupPlacement="BottomEdgeAlignedRight" ShowBrandIcon="True" />
-              </Grid>
-              <Button Name="ConnectionButton" Classes="iconBtn" Width="36" Height="36" Click="RefreshModels_Click"
-                      ToolTip.Tip="Odśwież listę modeli">
-                <Path Name="ConnectionIcon" Width="17" Height="17" Stretch="Uniform" Stroke="{DynamicResource C_8E8E82}" StrokeThickness="1.8"
-                      StrokeLineCap="Round" StrokeJoin="Round" Data="{StaticResource IconRefresh}" />
-              </Button>
-            </StackPanel>
-          </Grid>
-        </Border>
+      <Grid Name="ChatView" Classes="chatSurface" RowDefinitions="*,Auto">
 
         <!-- Treść -->
-        <ScrollViewer Name="MessagesScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <ScrollViewer Name="MessagesScroll" Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
           <Grid Name="MessagesContent" Margin="34,0,34,26">
             <StackPanel Name="WelcomePanel" VerticalAlignment="Center" HorizontalAlignment="Stretch">
 
@@ -265,7 +248,7 @@
 
         <!-- Pływający pasek informacji o folderze/kolejce nad composerem (nie zasłania treści rozmowy) -->
         <!-- Pływający wskaźnik kontekstu w prawym górnym rogu treści czatu -->
-        <Border Name="ContextRingHost" Grid.Row="1" HorizontalAlignment="Right" VerticalAlignment="Top"
+        <Border Name="ContextRingHost" Grid.Row="0" HorizontalAlignment="Right" VerticalAlignment="Top"
                 Margin="0,10,16,0" Classes="floatingPill contextPill" ToolTip.Tip="Kontekst rozmowy">
           <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
             <TextBlock Name="ContextUsageText" Text="0 tok" FontSize="12" FontWeight="Bold"
@@ -278,22 +261,22 @@
           </StackPanel>
         </Border>
 
-        <StackPanel Name="ChatFloatingInfoHost" Grid.Row="1" VerticalAlignment="Bottom" Margin="34,0,34,4" Spacing="0" />
+        <StackPanel Name="ChatFloatingInfoHost" Grid.Row="0" VerticalAlignment="Bottom" Margin="34,0,34,4" Spacing="0" />
 
         <!-- Edytor w trybie rozmowy -->
-        <Grid Name="ChatComposerHost" Grid.Row="2" IsVisible="False" ColumnDefinitions="*" Margin="34,0,34,16" />
+        <Grid Name="ChatComposerHost" Grid.Row="1" IsVisible="False" ColumnDefinitions="*" Margin="34,0,34,16" />
       </Grid>
 
       <!-- Ustawienia -->
       <Grid Name="SettingsView" IsVisible="False" RowDefinitions="Auto,*">
         <StackPanel Orientation="Horizontal" Margin="34,18,34,10" Spacing="14" VerticalAlignment="Center">
-          <Button Content="←  Wróć do rozmowy" Classes="ghost" Click="BackToChat_Click" FontSize="14" Padding="12,7" />
+          <Button Content="←  Wróć do rozmowy" Classes="nav" Click="BackToChat_Click" FontSize="14" Height="36" Padding="10,0" VerticalContentAlignment="Center" />
           <TextBlock Text="Ustawienia" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource C_1B1B16}" VerticalAlignment="Center" />
           <TextBlock Name="SettingsStatusText" Foreground="{DynamicResource C_7A7A6E}" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="420" IsVisible="False" />
         </StackPanel>
 
         <Grid Grid.Row="1" ColumnDefinitions="196,*">
-          <StackPanel Grid.Column="0" Margin="34,8,0,24" Spacing="4">
+          <StackPanel Grid.Column="0" Margin="34,8,10,24" Spacing="4">
             <Button Name="CategoryGeneralButton" Content="Ogólne" Classes="settingsCategory active" Tag="general" Click="SettingsCategory_Click" />
             <Button Name="CategoryProfilesButton" Content="Profile" Classes="settingsCategory" Tag="profiles" Click="SettingsCategory_Click" />
             <Button Name="CategoryModelsButton" Content="Modele i generowanie" Classes="settingsCategory" Tag="models" Click="SettingsCategory_Click" />
@@ -302,7 +285,7 @@
             <Button Name="CategoryAboutButton" Content="O aplikacji" Classes="settingsCategory" Tag="about" Click="SettingsCategory_Click" />
           </StackPanel>
 
-          <ScrollViewer Grid.Column="1" Margin="0,8,34,26" VerticalScrollBarVisibility="Auto">
+          <ScrollViewer Grid.Column="1" Margin="10,8,34,26" VerticalScrollBarVisibility="Auto">
             <StackPanel MaxWidth="760" HorizontalAlignment="Stretch" Spacing="14">
 
               <!-- OGÓLNE -->
@@ -311,7 +294,7 @@
                   <StackPanel Spacing="10">
                     <TextBlock Text="WYGLĄD" Foreground="{DynamicResource C_7A7A6E}" FontSize="11" LetterSpacing="1" />
                     <TextBlock Text="Motyw aplikacji" Foreground="{DynamicResource C_3A3A33}" FontSize="14" FontWeight="Bold" />
-                    <ComboBox Name="ThemePicker" SelectedIndex="0" Width="300" HorizontalAlignment="Left" Height="40">
+                    <ComboBox Name="ThemePicker" SelectedIndex="0" Width="300" HorizontalAlignment="Left" Height="36">
                       <ComboBoxItem Content="RetroLama Light" />
                       <ComboBoxItem Content="RetroLama Dark" />
                       <ComboBoxItem Content="ModernLama Light" />
@@ -330,7 +313,7 @@
                     <TextBlock Text="Nick w rozmowach" Foreground="{DynamicResource C_3A3A33}" FontSize="14" FontWeight="Bold" />
                     <TextBlock Text="Zamiast „Ty” w dymkach Twoich wiadomości pojawi się ta nazwa. Zostaw puste, aby wrócić do „Ty”."
                                Foreground="{DynamicResource C_5F5F55}" FontSize="12" TextWrapping="Wrap" />
-                    <TextBox Name="NicknameInput" MaxLength="32" Height="38" Width="280" HorizontalAlignment="Left"
+                    <TextBox Name="NicknameInput" MaxLength="32" Height="36" Width="280" HorizontalAlignment="Left"
                              PlaceholderText="np. Bartek" ToolTip.Tip="Maksymalnie 32 znaki." />
                   </StackPanel>
                 </Border>
@@ -345,10 +328,10 @@
                     <TextBlock Text="Włączone profile są wspólne dla czatu — ich modele pojawiają się na liście modeli z nazwą profilu (modele chmurowe dodatkowo z ikoną chmurki). Możesz włączyć wiele profili jednocześnie."
                                Foreground="{DynamicResource C_6F6F63}" FontSize="12" TextWrapping="Wrap" />
 
-                    <StackPanel Name="ProfileListPanel" Spacing="8" />
+                    <StackPanel Name="ProfileListPanel" Spacing="0" />
 
                     <Button Name="AddProfileButton" Content="+ Dodaj profil" Classes="primary" Click="AddProfile_Click"
-                            HorizontalAlignment="Left" Padding="14,8" FontSize="13" />
+                            HorizontalAlignment="Left" Height="36" Padding="14,0" FontSize="13" Margin="0,8,0,0" VerticalContentAlignment="Center" />
 
                     <Border Name="ProfileFormPanel" IsVisible="False" Background="{DynamicResource C_FAFAF5}"
                             BorderBrush="{DynamicResource C_E4E2D8}" BorderThickness="1" CornerRadius="10" Padding="16">
@@ -406,9 +389,9 @@
                         <TextBlock Name="ProfileFormStatusText" Foreground="{DynamicResource C_7A7A6E}" FontSize="12" TextWrapping="Wrap" IsVisible="False" />
 
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                          <Button Name="ProfileSaveButton" Content="Zapisz" Classes="primary" Click="ProfileSave_Click" FontSize="13" Padding="16,8" />
-                          <Button Name="ProfileTestButton" Content="Testuj" Classes="ghost" Click="ProfileTest_Click" FontSize="13" Padding="14,8" />
-                          <Button Name="ProfileCancelButton" Content="Anuluj" Classes="ghost" Click="ProfileCancel_Click" FontSize="13" Padding="14,8" />
+                          <Button Name="ProfileSaveButton" Content="Zapisz" Classes="primary" Click="ProfileSave_Click" FontSize="13" Height="36" Padding="16,0" VerticalContentAlignment="Center" />
+                          <Button Name="ProfileTestButton" Content="Testuj" Classes="ghost" Click="ProfileTest_Click" FontSize="13" Height="36" Padding="14,0" VerticalContentAlignment="Center" />
+                          <Button Name="ProfileCancelButton" Content="Anuluj" Classes="ghost" Click="ProfileCancel_Click" FontSize="13" Height="36" Padding="14,0" VerticalContentAlignment="Center" />
                         </StackPanel>
 
                         <TextBlock Name="ProfileFormHint" Text="Wybierz typ profilu, sprawdź adres i zapisz."
@@ -427,7 +410,7 @@
 
                     <StackPanel Spacing="4">
                       <TextBlock Text="Model domyślny dla nowej rozmowy" FontSize="12" Foreground="{DynamicResource C_6F6F63}" />
-                      <local:ModelPickerControl Name="DefaultModelPicker" HorizontalAlignment="Left" Width="360"
+                      <local:ModelPickerControl Name="DefaultModelPicker" HorizontalAlignment="Left" Width="360" Compact="True"
                                                 AutoOptionText="Automatycznie" PopupMinWidth="420" />
                       <TextBlock Text="Nowa rozmowa użyje wybranego modelu (profil + model), a gdy będzie niedostępny — pierwszego ulubionego lub pierwszego dostępnego."
                                  Foreground="{DynamicResource C_6F6F63}" FontSize="11" TextWrapping="Wrap" />
@@ -467,22 +450,22 @@
                         <TextBox Name="DefaultSeedBox" Height="36" PlaceholderText="np. 42" />
                       </StackPanel>
                     </Grid>
-                    <Button Name="SaveGenerationDefaultsButton" Content="Zapisz domyślne" Classes="ghost" Click="SaveGenerationDefaults_Click" HorizontalAlignment="Left" Padding="12,6" FontSize="12" />
+                    <Button Name="SaveGenerationDefaultsButton" Content="Zapisz domyślne" Classes="ghost" Click="SaveGenerationDefaults_Click" HorizontalAlignment="Left" Height="36" Padding="12,0" FontSize="12" VerticalContentAlignment="Center" />
 
                     <Border Height="1" Background="{DynamicResource C_EDEBE0}" />
                     <TextBlock Text="Nadpisania dla modeli" Foreground="{DynamicResource C_3A3A33}" FontSize="14" FontWeight="Bold" />
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                      <local:ModelPickerControl Name="OverrideModelPicker" HorizontalAlignment="Stretch" PopupMinWidth="420" />
-                      <Button Name="EditOverrideButton" Grid.Column="1" Content="Edytuj…" Classes="ghost" Click="EditModelOverride_Click" Padding="12,6" FontSize="12" />
+                      <local:ModelPickerControl Name="OverrideModelPicker" HorizontalAlignment="Stretch" Compact="True" PopupMinWidth="420" />
+                      <Button Name="EditOverrideButton" Grid.Column="1" Content="Edytuj…" Classes="ghost" Click="EditModelOverride_Click" Height="36" Padding="12,0" FontSize="12" VerticalContentAlignment="Center" />
                     </Grid>
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                       <TextBlock Name="OverrideSummaryText" Text="Wybierz model, aby ustawić nadpisanie." FontSize="12"
                                  Foreground="{DynamicResource C_6F6F63}" TextWrapping="Wrap" VerticalAlignment="Center" />
                       <Button Name="ClearOverrideButton" Grid.Column="1" Content="Wyczyść" Classes="ghost" Click="ClearModelOverride_Click"
-                              Padding="10,4" FontSize="11" IsVisible="False" VerticalAlignment="Center" />
+                              Height="36" Padding="12,0" FontSize="12" IsVisible="False" VerticalAlignment="Center" VerticalContentAlignment="Center" />
                     </Grid>
                     <Button Name="OverridesExpanderButton" Content="▸ Nadpisane modele (0)" Classes="ghost" Click="OverridesExpander_Click"
-                            HorizontalAlignment="Left" Padding="10,4" FontSize="12" />
+                            HorizontalAlignment="Left" Height="36" Padding="12,0" FontSize="12" VerticalContentAlignment="Center" />
                     <ScrollViewer Name="OverriddenModelsScroll" MaxHeight="180" IsVisible="False"
                                   VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                       <StackPanel Name="OverriddenModelsPanel" Spacing="4" />
@@ -518,9 +501,9 @@
                     <TextBlock Text="Twoje rozmowy zostają na tym urządzeniu." Foreground="{DynamicResource C_3A3A33}" FontSize="14" />
                     <SelectableTextBlock Name="HistoryPathLabel" Foreground="{DynamicResource C_8E8E82}" FontSize="11" TextWrapping="Wrap" />
                     <StackPanel Orientation="Horizontal" Spacing="10">
-                      <Button Content="Eksportuj historię…" Classes="ghost" Click="ExportHistory_Click" />
-                      <Button Content="Importuj historię…" Classes="ghost" Click="ImportHistory_Click" />
-                      <Button Content="Wyczyść całą historię" Classes="primary" Click="ClearAllChats_Click" />
+                      <Button Content="Eksportuj historię…" Classes="ghost" Click="ExportHistory_Click" Height="36" Padding="14,0" FontSize="13" VerticalContentAlignment="Center" />
+                      <Button Content="Importuj historię…" Classes="ghost" Click="ImportHistory_Click" Height="36" Padding="14,0" FontSize="13" VerticalContentAlignment="Center" />
+                      <Button Content="Wyczyść całą historię" Classes="primary" Click="ClearAllChats_Click" Height="36" Padding="14,0" FontSize="13" VerticalContentAlignment="Center" />
                     </StackPanel>
                   </StackPanel>
                 </Border>
@@ -535,10 +518,14 @@
                       <TextBlock Text="Prompt" FontFamily="{DynamicResource PixelFont}" FontSize="21" FontWeight="Bold" Foreground="{DynamicResource C_1B1B16}" />
                       <TextBlock Text="Lama" FontFamily="{DynamicResource PixelFont}" FontSize="21" FontWeight="Bold" Foreground="{DynamicResource C_7CB342}" />
                     </StackPanel>
-                    <TextBlock Text="Minimalistyczny desktopowy czat z lokalnymi modelami AI przez Ollama. Rozmowy, załączniki i ustawienia zostają na Twoim komputerze."
+                    <TextBlock Text="Minimalistyczny desktopowy czat z modelami AI przez Ollama. Rozmowy i ustawienia są przechowywane na Twoim komputerze. Gdy korzystasz z Ollama Cloud, treść rozmów i załączniki są wysyłane do chmury Ollama."
                                TextWrapping="Wrap" Foreground="{DynamicResource C_5F5F55}" FontSize="13" LineHeight="21" />
-                    <TextBlock Text="www.bartku.pl · strona w przygotowaniu" Foreground="{DynamicResource C_7CB342}" FontSize="12" />
-                    <TextBlock Text="© BARTKU Dev Studio · Avalonia UI · Windows / Linux" Foreground="{DynamicResource C_8E8E82}" FontSize="11" />
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <HyperlinkButton Content="bartku.eu" NavigateUri="https://bartku.eu" Foreground="{DynamicResource C_7CB342}" FontSize="12" Padding="0" ToolTip.Tip="https://bartku.eu" />
+                      <TextBlock Text="·" Foreground="{DynamicResource C_8E8E82}" FontSize="12" VerticalAlignment="Center" />
+                      <HyperlinkButton Content="github.bartku.eu" NavigateUri="https://github.bartku.eu" Foreground="{DynamicResource C_7CB342}" FontSize="12" Padding="0" ToolTip.Tip="https://github.bartku.eu" />
+                    </StackPanel>
+                    <TextBlock Text="© BARTKU.EU · Avalonia UI · Windows / Linux" Foreground="{DynamicResource C_8E8E82}" FontSize="11" />
                     <TextBlock Name="AppVersionText" Foreground="{DynamicResource C_8E8E82}" FontSize="11" TextWrapping="Wrap" />
                   </StackPanel>
                 </Border>

@@ -13,7 +13,7 @@
 - **Problem being solved:** Brak prostego, prywatnego, lokalnego klienta Ollama z historią rozmów, załącznikami i motywami.
 - **Target users:** Użytkownicy Ollama na Windows/Linux, ceniący prywatność i prostotę.
 - **Owner's intended use:** Osobisty klient Ollama z historią, załącznikami (obrazy/PDF/tekst) i motywami Retro/Modern.
-- **Starting version:** 1.0.0 (obecnie 1.0.0-beta; patrz odchylenie w §15)
+- **Starting version:** 1.0.0 (obecnie RC; patrz §10 i §15)
 - **Branding/logo supplied:** Tak — logo PromptLama, ikony Modern/Retro w `Icons/`.
 - **Reference applications/products:** Promptly (fork źródłowy).
 
@@ -117,10 +117,10 @@ The shared baseline is defined in `Design.md`. Record only product-specific layo
 
 Describe the navigation structure and why it suits the application.
 
-- Main navigation: Sidebar (historia rozmów) + nagłówek z wyborem modelu.
+- Main navigation: Sidebar (historia rozmów) + pasek tytułu okna z tytułem rozmowy i wyborem modelu.
 - Tabs:
 - Sidebar (if used, full icon + label mode is mandatory):
-- Settings access: Przycisk „Ustawienia” w sidebarze.
+- Settings access: Ikona koła zębatego w prawym górnym rogu sidebara (tooltip „Ustawienia”).
 - Secondary navigation:
 
 ### 5.3 Views and screens
@@ -161,8 +161,8 @@ List deviations from `Design.md` and explain why they are necessary. If none, wr
 - **User data location:** Jak wyżej (`chats.json`).
 - **Import formats:**
 - **Export formats:**
-- **Network/API integrations:** Ollama API (`/api/tags`, `/api/show`, `/api/chat`).
-- **External services:** Ollama (lokalny/zdalny).
+- **Network/API integrations:** Ollama API (`/api/tags`, `/api/show`, `/api/chat`, `/api/embed`).
+- **External services:** Ollama lokalna/zdalna oraz Ollama Cloud (treść rozmów i załączniki są wysyłane do `ollama.com`, gdy wybrany jest model chmurowy).
 - **Authentication:**
 - **Secrets/credentials handling:**
 - **Offline and reconnect behaviour:**
@@ -186,8 +186,9 @@ List any common setting that should be omitted and explain why.
 
 ## 8. About and creator information
 
-- **Application version/build display:** `PromptLama <Version> · kompilacja <stamp>` z `AssemblyInformationalVersion`.
-- **Creator website:** www.bartku.pl (placeholder).
+- **Application version/build display:** `AppVersionText` pokazuje `<Phase> · Build <BuildID>` z `AssemblyInformationalVersion` (np. `RC · Build 261230018`).
+- **Creator website:** https://bartku.eu.
+- **GitHub alias:** https://github.bartku.eu.
 - **Facebook:** real URL or placeholder
 - **Instagram:** real URL or placeholder
 - **Donations/support:** real URL or placeholder
@@ -217,10 +218,11 @@ Explain any material departure from the defaults in `AGENTS.md`.
 
 - **Development environment:** Windows 11 by default (weryfikacja headless na Linux).
 - **Development-stage artifact:** zwykłe buildy publikowane do `artifacts/PromptLama-<Phase>-<BuildID>/` (Windows x64, Release, framework-dependent); `Releases/` tylko dla zatwierdzonych paczek kamieni milowych.
+- **RC (Build 261230018):** Windows x64 only — `Releases/PromptLama-RC-261230018/windows-x64-fd` i `windows-x64-sc`; zbudowane na Linux, realna weryfikacja Windows u właściciela w toku; Linux poza zakresem tej paczki RC.
 - **RTM targets:** Windows and Linux (Debian/Fedora) by default (do potwierdzenia).
 - **RTM deployment variants:** framework-dependent and self-contained for Windows x64 and Linux x64, subject to technical support and verification.
 - **Other architectures/platforms:**
-- **Native/system prerequisites:** Visual C++ Redistributable x64 (Windows, OCR), Tesseract (Linux). Visual C++ Redistributable x64 (Windows, OCR), Tesseract (Linux).
+- **Native/system prerequisites:** Windows: framework-dependent wymaga .NET 10 Runtime x64 (`Microsoft.NETCore.App`), self-contained nie wymaga .NET; na czystym systemie OCR może wymagać Visual C++ Redistributable x64. Linux: Tesseract.
 - **Installer or portable expectations:** Portable (framework-dependent) + (docelowo) self-contained ZIP na RTM.
 - **Auto-update expectations:** Brak.
 
@@ -286,7 +288,9 @@ Add, split or rename stages where the project needs it. Each stage must be indep
 
 | Item | Type (known issue / assumption / decision) | Impact | Proposed default or resolution | Owner decision |
 |---|---|---|---|---|
-| | | | | |
+| Realne uruchomienie Windows dla RC 261230018 | known issue / verification pending | Bramka przed RTM | Właściciel uruchamia `windows-x64-fd` i `windows-x64-sc` na Windows 10/11 x64 | Oczekuje |
+| Linux poza pakietem RC 261230018 | decision | Brak paczki Linux w tym RC | Zbudować w osobnym kroku/RC po wyborze zakresu Linux | Wybrano Windows only na RC |
+| Brak wersji angielskiej UI | known issue | Tylko język polski | Lokalizacja do uzupełnienia po RC | Świadome odchylenie |
 
 The agent must distinguish facts from assumptions. Ask the owner only about decisions that materially block planning or implementation.
 
@@ -296,7 +300,12 @@ Record decisions that refine the universal standards.
 
 - Approved deviations:
   - Górny pasek (title bar) 36 DIP na żądanie użytkownika; przyciski okna 28 DIP wyśrodkowane pionowo, z równym marginesem górnym i prawym 4 DIP.
+  - Brak osobnej belki czatu: tytuł rozmowy jest po lewej w 36-DIP pasku tytułu (17 DIP Bold, 8 DIP od sidebara); po prawej kompaktowy wybór modelu (ikona+nazwa 12,5 DIP w wersji `Titlebar`, bez logo lamy), przycisk odświeżania 24×24 DIP (ikona 13 DIP) i przyciski okna.
+  - Capabilities nie zajmują wiersza w UI — są pokazywane w tooltipie po najechaniu na wybór modelu jako lista: ikona + nazwa + opis; obsługiwane kolorowe, nieobsługiwane przygaszone.
   - Karty: `CornerRadius` 10 DIP w obu motywach (bez nadpisania 12 dla Modern) i standardowy `Padding` 16 DIP.
+  - Ikony chmurki i gwiazdki w polu wyboru modelu: wektorowe, wyrównane do tego samego środka pionowego; chmurka 14×11 DIP, gwiazdka 11×11 DIP.
+  - Sidebar: pełna wysokość wizualnie, szerokość 284 DIP, margines wewnętrzny lewy/prawy 9/7 DIP; logo 18 DIP (styl favicon) i nazwa 19 DIP w 36-DIP pasku, bez podpisu „Lokalny czat z Ollama”. Przycisk „Nowa rozmowa”: margines górny 10 DIP, `CornerRadius` 12 DIP (Modern 9 DIP). Ustawienia jako ikona (bez podpisu) w prawym górnym rogu sidebara; brak dolnego separatora i stopki.
+  - Ustawienia: odstęp menu kategorii–treść 20 DIP (marginesy 10+10), „Wróć do rozmowy” bez ramki (styl `nav`, wysokość 36 DIP), jednolita wysokość kontrolek formularzy **36 DIP** (TextBox, ComboBox, ModelPicker w wariancie `Compact`, przyciski formularzy z paddingiem poziomym i wyśrodkowaniem pionowym), płaska lista profili wewnątrz jednej karty z separatorami 1 DIP zamiast kart w karcie.
   - Okno min. 1080×700 i początkowe 1440×920 (układ compact).
   - Typografia 14–15 DIP zamiast 13.
   - Kontrolki 42–48 DIP.
@@ -305,6 +314,8 @@ Record decisions that refine the universal standards.
 - Owner-approved technical choices:
 - Approval required before:
 - Other project-specific instructions:
+  - RC Build 261230018: paczka Windows x64 (framework-dependent + self-contained), wybrana przez właściciela; Linux poza zakresem.
+  - `System.Security.Cryptography.Pkcs` przypięty jawnie do 8.0.2 z powodu ostrzeżeń podatnościowych (GHSA-846f-f764-76mx, GHSA-2fmv-rv2c-59x7).
   - Motywy: RetroLama/ModernLama × Light/Dark + System.
   - Ikona okna zależna od motywu; ikona EXE stała (Modern).
   - Dane tylko lokalnie + wybrany serwer Ollama.

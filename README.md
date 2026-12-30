@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  Status: <strong>Beta</strong> — preparing for RC and RTM · Build <strong>261229002</strong> · Windows 10/11 x64 + Linux x64
+  Status: <strong>RC</strong> · Build <strong>261230018</strong> · Windows 10/11 x64 · framework-dependent + self-contained
 </p>
 
 <p align="center">
@@ -23,6 +23,10 @@
 | Model list | Profiles |
 | --- | --- |
 | <img src="docs/screenshots/retro-light-models.png" alt="PromptLama model list" width="440" /> | <img src="docs/screenshots/retro-light-profiles.png" alt="Profiles in PromptLama Settings" width="440" /> |
+
+| Model capabilities tooltip | About |
+| --- | --- |
+| <img src="docs/screenshots/retro-light-capabilities.png" alt="Model capabilities tooltip" width="440" /> | <img src="docs/screenshots/retro-light-about.png" alt="About PromptLama" width="440" /> |
 
 | Welcome screen | ModernLama Dark |
 | --- | --- |
@@ -41,6 +45,7 @@
 ## Features
 
 - **Ollama chat:** streamed responses, stop generation, automatic conversation titles, regeneration, and message editing/resending.
+- **Compact headerless UI:** conversation title and model selector sit in the 36-DIP window title bar; model capabilities appear in a tooltip on hover, with a quick model-list refresh button.
 - **Multiple profiles:** local Ollama (default server, custom URL or multiple servers) and **Ollama Cloud** (Bearer API key); profiles can be added, tested, edited, removed and enabled independently.
 - **Models:** searchable list with profile labels, cloud icons, favourites and filtering; default model for new chats; history remembers the model and profile.
 - **Generation settings:** `num_ctx`, temperature, `top_p`, `top_k`, `seed` and per-model overrides; context usage meter with automatic summarisation/trimming.
@@ -50,7 +55,9 @@
 - **Prompt queue:** queue prompts while generating, edit/remove entries and pause the queue.
 - **NOIR private mode:** the conversation is not saved to history and disappears when the app closes.
 - **Themes:** RetroLama and ModernLama, light/dark and system mode; Polish UI.
+- **Local data and privacy:** conversations and settings stay in local app data. Local mode sends data only to the configured Ollama server; with Ollama Cloud, prompts, responses and attachments are sent to `ollama.com`. No telemetry or ads.
 - **History and export:** local history, rename/delete, JSON import/export and conversation export to Markdown or PDF.
+- **Settings:** compact sidebar, flat profile list, uniform 36-DIP form controls, and an About panel with links to `bartku.eu` and `github.bartku.eu`.
 
 ## Tech stack
 
@@ -68,24 +75,30 @@ Ollama communication uses the native HTTP API (`/api/tags`, `/api/show`, `/api/c
 
 ## Getting started
 
-Requires the .NET 10 SDK and Windows 10/11 x64 or Linux x64. Local use needs Ollama with at least one model; cloud use needs an Ollama Cloud account and API key.
+Building requires the .NET 10 SDK. Running the RC package requires Windows 10/11 x64: the framework-dependent variant needs the .NET 10 Runtime x64 (`Microsoft.NETCore.App`), while the self-contained variant bundles it. Local use needs Ollama with at least one model; cloud use needs an Ollama Cloud account and API key.
+
+## RC package (Build 261230018)
+
+- **Target:** Windows x64, release candidate.
+- **Variants:** `windows-x64-fd` (framework-dependent) and `windows-x64-sc` (self-contained), prepared locally under `Releases/PromptLama-RC-261230018/` (not committed; repository remains private and no public GitHub Release was published).
+- **Verification:** built and tested on Linux (27/27 tests, Avalonia.Headless screenshots); real Windows execution is pending owner verification. Linux is not part of this RC package.
 
 ```bash
-python3 tools/allocate_build_id.py --phase Beta
-dotnet build PromptLama.sln -c Release -p:BuildId=<ID> -p:BuildPhase=Beta
-dotnet test tests/PromptLama.Tests/PromptLama.Tests.csproj -c Release --no-build -p:BuildId=<ID> -p:BuildPhase=Beta
+python3 tools/allocate_build_id.py --phase RC
+dotnet build PromptLama.sln -c Release -p:BuildId=<ID> -p:BuildPhase=RC
+dotnet test tests/PromptLama.Tests/PromptLama.Tests.csproj -c Release --no-build -p:BuildId=<ID> -p:BuildPhase=RC
 ```
 
 ```powershell
-pwsh ./tools/build.ps1 -Configuration Release -Phase Beta
-# output: artifacts/PromptLama-Beta-<BuildID>/ (never Releases/)
+pwsh ./tools/build.ps1 -Configuration Release -Phase RC
+# output: artifacts/PromptLama-RC-<BuildID>/ (never Releases/)
 ```
 
-App data: `%LOCALAPPDATA%\PromptLama` (Windows) or `~/.local/share/PromptLama` (Linux). In Settings → Profiles choose **Local Ollama** or **Ollama Cloud**, save the profile and select a model in the chat header. Local mode sends data only to the configured Ollama server; with Ollama Cloud enabled, prompts, responses and RAG document fragments are sent to `ollama.com`. The app contains no telemetry or ads.
+App data: `%LOCALAPPDATA%\PromptLama` (Windows) or `~/.local/share/PromptLama` (Linux). In Settings → Profiles choose **Local Ollama** or **Ollama Cloud**, save the profile and select a model in the window title bar. Hover the model selector to see the capabilities tooltip. Local mode sends data only to the configured Ollama server; with Ollama Cloud enabled, prompts, responses, attachments and RAG document fragments are sent to `ollama.com`. The app contains no telemetry or ads.
 
 ## Limitations
 
-- Windows 11 / Surface Go 2 verification and the full RC cycle are still open. Selected features (Thinking, Web Search, Tools, Vision) depend on model capabilities. Using Ollama Cloud requires trusting `ollama.com` with the API key.
+- RC Build 261230018 has been built and headless-tested on Linux; real Windows 11 / Surface Go 2 verification is pending. Linux is not part of this RC package. Selected features (Thinking, Web Search, Tools, Vision) depend on model capabilities. Using Ollama Cloud requires trusting `ollama.com` with the API key, prompts and attachments.
 
 ## Documentation
 
@@ -95,4 +108,4 @@ App data: `%LOCALAPPDATA%\PromptLama` (Windows) or `~/.local/share/PromptLama` (
 
 MIT — see [LICENSE](LICENSE). Application code is MIT-licensed; third-party libraries and fonts keep their own licenses listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-© 2026 Bartosz Kuźduba · [github.com/bartku-eu](https://github.com/bartku-eu)
+© 2026 Bartosz Kuźduba · [bartku.eu](https://bartku.eu) · [github.bartku.eu](https://github.bartku.eu)
