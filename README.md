@@ -81,10 +81,15 @@ Building requires the .NET 10 SDK. Running the RC package requires Windows 10/11
 
 ### RC Build 261230025 — Windows x64
 
+**Direct downloads:**
+
+- [⬇ Download framework-dependent ZIP](https://github.com/bartku-eu/PromptLama/releases/download/rc-261230025/PromptLama-RC-261230025-windows-x64-framework-dependent.zip) (`PromptLama-RC-261230025-windows-x64-framework-dependent.zip`)
+- [⬇ Download self-contained ZIP](https://github.com/bartku-eu/PromptLama/releases/download/rc-261230025/PromptLama-RC-261230025-windows-x64-self-contained.zip) (`PromptLama-RC-261230025-windows-x64-self-contained.zip`)
+
 | Package | Description | Download |
 | --- | --- | --- |
-| `PromptLama-RC-261230025-windows-x64-framework-dependent.zip` | Framework-dependent — requires .NET 10 Runtime x64 (`Microsoft.NETCore.App`). | [Download](https://github.com/bartku-eu/PromptLama/releases/download/rc-261230025/PromptLama-RC-261230025-windows-x64-framework-dependent.zip) |
-| `PromptLama-RC-261230025-windows-x64-self-contained.zip` | Self-contained — includes the .NET 10 runtime, no .NET installation required. | [Download](https://github.com/bartku-eu/PromptLama/releases/download/rc-261230025/PromptLama-RC-261230025-windows-x64-self-contained.zip) |
+| [`PromptLama-RC-261230025-windows-x64-framework-dependent.zip`](https://github.com/bartku-eu/PromptLama/releases/download/rc-261230025/PromptLama-RC-261230025-windows-x64-framework-dependent.zip) | Framework-dependent — requires .NET 10 Runtime x64 (`Microsoft.NETCore.App`). | [⬇ Download ZIP](https://github.com/bartku-eu/PromptLama/releases/download/rc-261230025/PromptLama-RC-261230025-windows-x64-framework-dependent.zip) |
+| [`PromptLama-RC-261230025-windows-x64-self-contained.zip`](https://github.com/bartku-eu/PromptLama/releases/download/rc-261230025/PromptLama-RC-261230025-windows-x64-self-contained.zip) | Self-contained — includes the .NET 10 runtime, no .NET installation required. | [⬇ Download ZIP](https://github.com/bartku-eu/PromptLama/releases/download/rc-261230025/PromptLama-RC-261230025-windows-x64-self-contained.zip) |
 
 Release notes and SHA-256 checksums: [GitHub Release rc-261230025](https://github.com/bartku-eu/PromptLama/releases/tag/rc-261230025).
 

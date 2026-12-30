@@ -81,10 +81,15 @@ Do zbudowania wymagany jest .NET 10 SDK. Do uruchomienia paczki RC wymagany jest
 
 ### RC Build 261230025 — Windows x64
 
+**Pobierz bezpośrednio:**
+
+- [⬇ Pobierz ZIP framework-dependent](https://github.com/bartku-eu/PromptLama/releases/download/rc-261230025/PromptLama-RC-261230025-windows-x64-framework-dependent.zip) (`PromptLama-RC-261230025-windows-x64-framework-dependent.zip`)
+- [⬇ Pobierz ZIP self-contained](https://github.com/bartku-eu/PromptLama/releases/download/rc-261230025/PromptLama-RC-261230025-windows-x64-self-contained.zip) (`PromptLama-RC-261230025-windows-x64-self-contained.zip`)
+
 | Paczka | Opis | Pobierz |
 | --- | --- | --- |
-| `PromptLama-RC-261230025-windows-x64-framework-dependent.zip` | Framework-dependent — wymaga .NET 10 Runtime x64 (`Microsoft.NETCore.App`). | [Pobierz](https://github.com/bartku-eu/PromptLama/releases/download/rc-261230025/PromptLama-RC-261230025-windows-x64-framework-dependent.zip) |
-| `PromptLama-RC-261230025-windows-x64-self-contained.zip` | Self-contained — zawiera runtime .NET 10, nie wymaga instalacji .NET. | [Pobierz](https://github.com/bartku-eu/PromptLama/releases/download/rc-261230025/PromptLama-RC-261230025-windows-x64-self-contained.zip) |
+| [`PromptLama-RC-261230025-windows-x64-framework-dependent.zip`](https://github.com/bartku-eu/PromptLama/releases/download/rc-261230025/PromptLama-RC-261230025-windows-x64-framework-dependent.zip) | Framework-dependent — wymaga .NET 10 Runtime x64 (`Microsoft.NETCore.App`). | [⬇ Pobierz ZIP](https://github.com/bartku-eu/PromptLama/releases/download/rc-261230025/PromptLama-RC-261230025-windows-x64-framework-dependent.zip) |
+| [`PromptLama-RC-261230025-windows-x64-self-contained.zip`](https://github.com/bartku-eu/PromptLama/releases/download/rc-261230025/PromptLama-RC-261230025-windows-x64-self-contained.zip) | Self-contained — zawiera runtime .NET 10, nie wymaga instalacji .NET. | [⬇ Pobierz ZIP](https://github.com/bartku-eu/PromptLama/releases/download/rc-261230025/PromptLama-RC-261230025-windows-x64-self-contained.zip) |
 
 Opis wydania i sumy SHA-256: [GitHub Release rc-261230025](https://github.com/bartku-eu/PromptLama/releases/tag/rc-261230025).
 
