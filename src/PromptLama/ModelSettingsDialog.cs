@@ -13,7 +13,7 @@ internal static class ModelSettingsDialog
     {
         var dialog = new Window
         {
-            Title = $"Ustawienia modelu — {modelName}",
+            Title = Loc.T("ModelSettings.Title", modelName),
             Width = 460,
             SizeToContent = SizeToContent.Height,
             MaxHeight = 720,
@@ -36,13 +36,13 @@ internal static class ModelSettingsDialog
             return box;
         }
 
-        var ctx = Field(current?.NumCtx, $"Auto (aplikacja: {inherited.NumCtx?.ToString() ?? "Ollama"})");
-        var temp = Field(current?.Temperature, $"Auto (aplikacja: {inherited.Temperature?.ToString(CultureInfo.InvariantCulture) ?? "Ollama"})");
-        var topP = Field(current?.TopP, $"Auto (aplikacja: {inherited.TopP?.ToString(CultureInfo.InvariantCulture) ?? "Ollama"})");
-        var topK = Field(current?.TopK, $"Auto (aplikacja: {inherited.TopK?.ToString() ?? "Ollama"})");
-        var seed = Field(current?.Seed, $"Auto (aplikacja: {inherited.Seed?.ToString() ?? "Ollama"})");
-        var repeat = Field(current?.RepeatPenalty, $"Auto (aplikacja: {inherited.RepeatPenalty?.ToString(CultureInfo.InvariantCulture) ?? "Ollama"})");
-        var predict = Field(current?.NumPredict, $"Auto (aplikacja: {inherited.NumPredict?.ToString() ?? "Ollama"})");
+        var ctx = Field(current?.NumCtx, Loc.T("ModelSettings.AutoField", inherited.NumCtx?.ToString() ?? "Ollama"));
+        var temp = Field(current?.Temperature, Loc.T("ModelSettings.AutoField", inherited.Temperature?.ToString(CultureInfo.InvariantCulture) ?? "Ollama"));
+        var topP = Field(current?.TopP, Loc.T("ModelSettings.AutoField", inherited.TopP?.ToString(CultureInfo.InvariantCulture) ?? "Ollama"));
+        var topK = Field(current?.TopK, Loc.T("ModelSettings.AutoField", inherited.TopK?.ToString() ?? "Ollama"));
+        var seed = Field(current?.Seed, Loc.T("ModelSettings.AutoField", inherited.Seed?.ToString() ?? "Ollama"));
+        var repeat = Field(current?.RepeatPenalty, Loc.T("ModelSettings.AutoField", inherited.RepeatPenalty?.ToString(CultureInfo.InvariantCulture) ?? "Ollama"));
+        var predict = Field(current?.NumPredict, Loc.T("ModelSettings.AutoField", inherited.NumPredict?.ToString() ?? "Ollama"));
 
         StackPanel Row(string label, Control field)
         {
@@ -56,23 +56,23 @@ internal static class ModelSettingsDialog
         form.Children.Add(new TextBlock { Text = modelName, FontSize = 18, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap });
         form.Children.Add(new TextBlock
         {
-            Text = "Puste pole = wartość dziedziczona (domyślna aplikacji, a gdy tam Auto — domyślna Ollama). Ustawienia działają tylko w PromptLama, nie zmieniają Ollama ani terminala.",
+            Text = Loc.T("ModelSettings.Intro"),
             FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = ThemeManager.BrushFor("#5A5A4E")
         });
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto"), ColumnSpacing = 12, RowSpacing = 10 };
         void Add(Control control, int row, int col) { Grid.SetRow(control, row); Grid.SetColumn(control, col); grid.Children.Add(control); }
-        Add(Row("Limit kontekstu (num_ctx)", ctx), 0, 0); Add(Row("Temperatura", temp), 0, 1);
+        Add(Row(Loc.T("ModelSettings.NumCtx"), ctx), 0, 0); Add(Row(Loc.T("ModelSettings.Temperature"), temp), 0, 1);
         Add(Row("top_p", topP), 1, 0); Add(Row("top_k", topK), 1, 1);
         Add(Row("seed", seed), 2, 0); Add(Row("repeat_penalty", repeat), 2, 1);
-        Add(Row("num_predict (maks. tokenów odpowiedzi)", predict), 3, 0);
+        Add(Row(Loc.T("ModelSettings.NumPredict"), predict), 3, 0);
         form.Children.Add(grid);
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8 };
-        var clear = new Button { Content = "Wyczyść nadpisania" };
+        var clear = new Button { Content = Loc.T("ModelSettings.ClearOverrides") };
         clear.Click += (_, _) => dialog.Close(new GenerationOptions());
-        var cancel = new Button { Content = "Anuluj", IsCancel = true };
+        var cancel = new Button { Content = Loc.T("Common.Cancel"), IsCancel = true };
         cancel.Click += (_, _) => dialog.Close(null);
-        var save = new Button { Content = "Zapisz", IsDefault = true };
+        var save = new Button { Content = Loc.T("Common.Save"), IsDefault = true };
         save.Classes.Add("primary");
         save.Click += (_, _) =>
         {

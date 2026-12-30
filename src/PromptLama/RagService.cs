@@ -98,12 +98,12 @@ internal static class RagService
         string Format(IEnumerable<(string Source, string Text)> items)
         {
             var text = new StringBuilder();
-            text.AppendLine("Kontekst z lokalnych dokumentów (RAG) — użyj go, jeśli pomaga odpowiedzieć; nie wymyślaj treści spoza niego:");
+            text.AppendLine(Loc.T("Rag.ContextHeader"));
             foreach (var (source, chunkText) in items)
             {
-                text.AppendLine($"--- Fragment z: {source} ---");
+                text.AppendLine(Loc.T("Rag.FragmentFrom", source));
                 text.AppendLine(chunkText.Trim());
-                text.AppendLine("--- Koniec fragmentu ---");
+                text.AppendLine(Loc.T("Rag.FragmentEnd"));
             }
             var output = text.ToString();
             return output.Length > 6000 ? output[..6000] : output;

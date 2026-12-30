@@ -23,11 +23,11 @@ internal static class DialogService
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 10 };
         if (confirm)
         {
-            var cancel = new Button { Content = "Anuluj", IsCancel = true };
+            var cancel = new Button { Content = Loc.T("Dialog.Cancel"), IsCancel = true };
             cancel.Click += (_, _) => dialog.Close(false);
             buttons.Children.Add(cancel);
         }
-        var accept = new Button { Content = confirm ? "Usuń" : "OK", IsDefault = true };
+        var accept = new Button { Content = confirm ? Loc.T("Dialog.Delete") : Loc.T("Dialog.OK"), IsDefault = true };
         accept.Classes.Add("primary");
         accept.Click += (_, _) => dialog.Close(true);
         buttons.Children.Add(accept);
@@ -69,9 +69,9 @@ internal static class DialogService
         panel.Children.Add(new TextBlock { Text = title, FontSize = 20, FontWeight = FontWeight.Bold, TextWrapping = TextWrapping.Wrap });
         panel.Children.Add(input);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 10 };
-        var cancel = new Button { Content = "Anuluj", IsCancel = true };
+        var cancel = new Button { Content = Loc.T("Dialog.Cancel"), IsCancel = true };
         cancel.Click += (_, _) => dialog.Close(null);
-        var save = new Button { Content = "Zapisz", IsDefault = true };
+        var save = new Button { Content = Loc.T("Dialog.Save"), IsDefault = true };
         save.Classes.Add("primary");
         save.Click += (_, _) => dialog.Close(input.Text);
         buttons.Children.Add(cancel);
@@ -136,7 +136,7 @@ internal static class DialogService
         var close = new Button { Content = "✕", Width = 34, Height = 26, Padding = new Thickness(0), FontSize = 13, Margin = new Thickness(0, 0, 8, 0) };
         close.Classes.Add("caption");
         close.Click += (_, _) => dialog.Close(false);
-        ToolTip.SetTip(close, "Zamknij");
+        ToolTip.SetTip(close, Loc.T("Dialog.Close"));
         Grid.SetColumn(close, 1);
         titleBar.Children.Add(close);
 

@@ -1,9 +1,11 @@
 ﻿using System.Globalization;
 using System.Net.Http;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Collections;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -46,12 +48,12 @@ public partial class MainWindow : Window
 
     private static readonly (string Key, string GeometryKey, string Title, string Description)[] CapabilityDefinitions =
     [
-        ("vision", "IconCapVision", "VISION", "Model przyjmuje obrazy i może je analizować."),
-        ("thinking", "IconCapThinking", "THINKING", "Model obsługuje osobny tryb rozumowania."),
-        ("tools", "IconCapTools", "TOOLS", "Model potrafi wywoływać narzędzia, np. wyszukiwanie w sieci."),
-        ("embedding", "IconCapEmbedding", "EMBEDDING", "Model generuje embeddingi (np. wyszukiwanie semantyczne / RAG)."),
-        ("insert", "IconCapInsert", "INSERT", "Model wspiera uzupełnianie / wstawianie tekstu."),
-        ("audio", "IconCapAudio", "AUDIO", "Model obsługuje dźwięk lub mowę.")
+        ("vision", "IconCapVision", "VISION", "Capability.Vision.Description"),
+        ("thinking", "IconCapThinking", "THINKING", "Capability.Thinking.Description"),
+        ("tools", "IconCapTools", "TOOLS", "Capability.Tools.Description"),
+        ("embedding", "IconCapEmbedding", "EMBEDDING", "Capability.Embedding.Description"),
+        ("insert", "IconCapInsert", "INSERT", "Capability.Insert.Description"),
+        ("audio", "IconCapAudio", "AUDIO", "Capability.Audio.Description")
     ];
 
     private const long MaxAttachmentSizeBytes = 20 * 1024 * 1024;
@@ -89,6 +91,9 @@ public partial class MainWindow : Window
     private readonly Dictionary<Guid, ChatStreamUpdate> _streamingResponses = [];
     private AppSettings _settings = new();
     private ConnectionState _connectionState = ConnectionState.Unknown;
+    private string? _connectionDetail;
+    private bool _loadingLanguageUi;
+    private string _modelPickerEmptyKey = "Models.SelectModel";
     private bool _isLoadingModels;
     private bool _isBusy => _generationCancellations.ContainsKey(_activeChat.Id);
     private bool _isPrivateMode;
@@ -111,6 +116,8 @@ public partial class MainWindow : Window
         // Ustawienia odczytujemy PRZED jakąkolwiek inicjalizacją połączenia,
         // aby zapisany host/port nie został nadpisany wartościami domyślnymi.
         _settings = SettingsStore.Load();
+        Localizer.Instance.SetLanguage(_settings.Language);
+        DefaultModelPicker.AutoOptionText = Loc.T("Models.AutoOption");
         ThemeManager.Apply(_settings.Theme);
         ApplySettingsToControls();
         ApplySavedWindowSize();
@@ -118,6 +125,8 @@ public partial class MainWindow : Window
 
         SetDisplayedBuildVersion();
         ThemePicker.SelectionChanged += ThemePicker_SelectionChanged;
+        LanguagePicker.SelectionChanged += LanguagePicker_SelectionChanged;
+        Localizer.Instance.LanguageChanged += Localizer_LanguageChanged;
         ShowMessageTimeCheck.Click += (_, _) => ApplyMessageDisplayOptions();
         ShowMessageStatsCheck.Click += (_, _) => ApplyMessageDisplayOptions();
         ShowMessageStatsTooltipCheck.Click += (_, _) => ApplyMessageDisplayOptions();
@@ -215,7 +224,7 @@ public partial class MainWindow : Window
             MaximizeWindowIcon.Data = Geometry.Parse(maximized
                 ? "M 1,4 L 8,4 L 8,11 L 1,11 Z M 4,4 L 4,1 L 11,1 L 11,8 L 8,8"
                 : "M 1,1 L 11,1 L 11,11 L 1,11 Z");
-            ToolTip.SetTip(MaximizeWindowButton, maximized ? "Przywróć rozmiar" : "Maksymalizuj");
+            ToolTip.SetTip(MaximizeWindowButton, maximized ? Loc.T("Window.Restore") : Loc.T("Window.Maximize"));
         }
     }
 
@@ -251,16 +260,109 @@ public partial class MainWindow : Window
         RefreshModelOverridesUi();
     }
 
+    private bool? _aboutNarrow;
+
     private void SetDisplayedBuildVersion()
     {
-        var version = Assembly.GetExecutingAssembly()
-            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
-            ?? Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "wersja nieznana";
-        const string marker = " Build ";
-        var markerIndex = version.IndexOf(marker, StringComparison.Ordinal);
-        AppVersionText.Text = markerIndex > 0
-            ? $"{version[..markerIndex]} · Build {version[(markerIndex + marker.Length)..]}"
-            : $"PromptLama {version}";
+        var (version, build) = AboutInfo.ReadCurrent();
+        AboutVersionValue.Text = version;
+        AboutBuildValue.Text = build;
+
+        AboutTagline.Text = Loc.T("About.Tagline");
+        AboutDescription.Text = Loc.T("About.Description");
+        AboutVersionLabel.Text = Loc.T("About.Version");
+        AboutBuildLabel.Text = Loc.T("About.Build");
+        AboutCreatorHeading.Text = Loc.T("About.Creator");
+        AboutWebsiteLabel.Text = Loc.T("About.Website");
+        AboutGitHubLabel.Text = Loc.T("About.GitHub");
+        AboutFacebookLabel.Text = Loc.T("About.Facebook");
+        AboutXLabel.Text = Loc.T("About.X");
+        AboutFacebookSoon.Text = Loc.T("About.Soon");
+        AboutXSoon.Text = Loc.T("About.Soon");
+        AutomationProperties.SetName(AboutWebsiteButton, Loc.T("About.WebsiteAutomation"));
+        AutomationProperties.SetName(AboutGitHubButton, Loc.T("About.GitHubAutomation"));
+        AutomationProperties.SetName(AboutFacebookSlot, Loc.T("About.FacebookAutomation"));
+        AutomationProperties.SetName(AboutXSlot, Loc.T("About.XAutomation"));
+        ToolTip.SetTip(AboutFacebookSlot, Loc.T("About.Soon"));
+        ToolTip.SetTip(AboutXSlot, Loc.T("About.Soon"));
+
+        AboutCopyrightText.Text = Loc.T("About.Copyright", DateTime.Now.Year);
+        var system = OperatingSystem.IsWindows() ? "Windows"
+            : OperatingSystem.IsLinux() ? "Linux"
+            : OperatingSystem.IsMacOS() ? "macOS"
+            : RuntimeInformation.OSDescription;
+        var architecture = RuntimeInformation.OSArchitecture switch
+        {
+            Architecture.X64 => "x64",
+            Architecture.Arm64 => "arm64",
+            Architecture.X86 => "x86",
+            Architecture.Arm => "arm",
+            _ => RuntimeInformation.OSArchitecture.ToString().ToLowerInvariant()
+        };
+        AboutSystemText.Text = $"{Loc.T("About.System")}: {system} · {architecture}";
+        AboutRuntimeText.Text = $"{Loc.T("About.Runtime")}: .NET {Environment.Version.Major}";
+        AboutInterfaceText.Text = $"{Loc.T("About.Interface")}: Avalonia UI";
+    }
+
+    private void AboutPaneGrid_SizeChanged(object? sender, SizeChangedEventArgs e) => UpdateAboutLayout(e.NewSize.Width);
+
+    private void UpdateAboutLayout(double width)
+    {
+        var narrow = width < 560;
+        if (_aboutNarrow == narrow) return;
+        _aboutNarrow = narrow;
+        if (narrow)
+        {
+            AboutPaneGrid.ColumnDefinitions = new ColumnDefinitions("*");
+            AboutPaneGrid.RowDefinitions = new RowDefinitions("Auto,Auto,Auto");
+            Grid.SetRow(AboutAppPane, 0);
+            Grid.SetColumn(AboutAppPane, 0);
+            AboutAppPane.Margin = new Thickness(16);
+            Grid.SetRow(AboutSeparator, 1);
+            Grid.SetColumn(AboutSeparator, 0);
+            AboutSeparator.Height = 1;
+            AboutSeparator.Width = double.NaN;
+            AboutSeparator.HorizontalAlignment = HorizontalAlignment.Stretch;
+            AboutSeparator.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetRow(AboutCreatorPane, 2);
+            Grid.SetColumn(AboutCreatorPane, 0);
+            AboutCreatorContent.Margin = new Thickness(16);
+            AboutLogo.Width = AboutLogo.Height = 48;
+        }
+        else
+        {
+            AboutPaneGrid.ColumnDefinitions = new ColumnDefinitions("1.5*,1,1*");
+            AboutPaneGrid.RowDefinitions = new RowDefinitions("*");
+            Grid.SetRow(AboutAppPane, 0);
+            Grid.SetColumn(AboutAppPane, 0);
+            AboutAppPane.Margin = new Thickness(24, 20, 24, 20);
+            Grid.SetRow(AboutSeparator, 0);
+            Grid.SetColumn(AboutSeparator, 1);
+            AboutSeparator.Height = double.NaN;
+            AboutSeparator.Width = double.NaN;
+            AboutSeparator.HorizontalAlignment = HorizontalAlignment.Stretch;
+            AboutSeparator.VerticalAlignment = VerticalAlignment.Stretch;
+            Grid.SetRow(AboutCreatorPane, 0);
+            Grid.SetColumn(AboutCreatorPane, 2);
+            AboutCreatorContent.Margin = new Thickness(24, 20, 24, 20);
+            AboutLogo.Width = AboutLogo.Height = 56;
+        }
+    }
+
+    private async void AboutLink_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string address } || !Uri.TryCreate(address, UriKind.Absolute, out var uri))
+            return;
+
+        try
+        {
+            var topLevel = TopLevel.GetTopLevel(this);
+            if (topLevel is not null) await topLevel.Launcher.LaunchUriAsync(uri);
+        }
+        catch
+        {
+            // Brak systemowego mechanizmu otwierania linków — pozostawiamy przycisk bez efektu.
+        }
     }
 
     private void BackToChat_Click(object? sender, RoutedEventArgs e)
@@ -283,9 +385,84 @@ public partial class MainWindow : Window
         ShowMessageTimeCheck.IsChecked = _settings.ShowMessageTime;
         ShowMessageStatsCheck.IsChecked = _settings.ShowMessageStats;
         ShowMessageStatsTooltipCheck.IsChecked = _settings.ShowMessageStatsTooltip;
+        RefreshLanguagePicker();
         ShowSettingsCategory(_activeSettingsCategory);
         RefreshProfilesUi();
         LoadGenerationControls();
+    }
+
+    private void RefreshLanguagePicker()
+    {
+        if (LanguagePicker is null) return;
+        _loadingLanguageUi = true;
+        try
+        {
+            var selected = Localizer.Instance.CurrentLanguage;
+            LanguagePicker.Items.Clear();
+            foreach (var language in Localizer.Instance.Languages)
+                LanguagePicker.Items.Add(new ComboBoxItem { Content = language.DisplayName, Tag = language.Code });
+            LanguagePicker.SelectedItem = LanguagePicker.Items
+                .OfType<ComboBoxItem>()
+                .FirstOrDefault(item => string.Equals(item.Tag as string, selected, StringComparison.OrdinalIgnoreCase));
+        }
+        finally
+        {
+            _loadingLanguageUi = false;
+        }
+    }
+
+    private void LanguagePicker_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingLanguageUi || LanguagePicker.SelectedItem is not ComboBoxItem { Tag: string code }) return;
+        if (string.Equals(_settings.Language, code, StringComparison.OrdinalIgnoreCase)) return;
+        _settings.Language = code;
+        try
+        {
+            SettingsStore.Save(_settings.Clone());
+            HideSettingsStatus();
+        }
+        catch (Exception exception)
+        {
+            ShowSettingsStatus(Loc.T("Settings.SaveFailed", exception.Message), true);
+            return;
+        }
+        Localizer.Instance.SetLanguage(code);
+    }
+
+    private void Localizer_LanguageChanged(object? sender, EventArgs e)
+    {
+        if (_loadingLanguageUi) return;
+        RefreshLanguagePicker();
+        SetDisplayedBuildVersion();
+        UpdateProfileFormVisibility();
+        RefreshProfilesUi();
+        RefreshModelOverridesUi();
+        DefaultModelPicker.AutoOptionText = Loc.T("Models.AutoOption");
+        ModelPicker.SetEmptyText(Loc.T(_modelPickerEmptyKey));
+        ModelPicker.RefreshLanguage();
+        DefaultModelPicker.RefreshLanguage();
+        OverrideModelPicker.RefreshLanguage();
+        if (ModelPicker.SelectedKey is string key && _capabilitiesByModel.TryGetValue(key, out var capabilities))
+            RenderCapabilityIndicators(capabilities);
+        UpdateOptionAvailability(_capabilitiesByModel.TryGetValue(ModelPicker.SelectedKey ?? string.Empty, out var currentCaps)
+            ? currentCaps : []);
+        UpdateBusyState();
+        UpdateFolderUi();
+        UpdateContextRing();
+        SetConnectionState(_connectionState, _connectionDetail);
+        RefreshHistoryList();
+        if (_activeChat.Messages.Count > 0)
+        {
+            RenderChatMessages(_activeChat);
+        }
+        else
+        {
+            _activeChat.Title = _isPrivateMode ? Loc.T("Chat.PrivateTitle") : Loc.T("Chat.NewTitle");
+            ChatTitle.Text = _activeChat.Title;
+            WelcomeDescription.Text = _isPrivateMode ? Loc.T("Welcome.PrivateDescription") : Loc.T("Welcome.StartDescription");
+        }
+        if (_activeSettingsCategory == "about")
+            UpdateAboutLayout(AboutPaneGrid.Bounds.Width);
     }
 
     private void SettingsCategory_Click(object? sender, RoutedEventArgs e)
@@ -303,6 +480,8 @@ public partial class MainWindow : Window
         ConversationPanel.IsVisible = _activeSettingsCategory == "conversation";
         HistoryPanel.IsVisible = _activeSettingsCategory == "history";
         AboutPanel.IsVisible = _activeSettingsCategory == "about";
+        if (AboutPanel.IsVisible && AboutPaneGrid.Bounds.Width > 0)
+            UpdateAboutLayout(AboutPaneGrid.Bounds.Width);
         foreach (var (button, key) in new[]
                  {
                      (CategoryGeneralButton, "general"), (CategoryProfilesButton, "profiles"),
@@ -343,18 +522,18 @@ public partial class MainWindow : Window
             return new UriBuilder(AppSettings.DefaultScheme, AppSettings.DefaultHost, AppSettings.DefaultPort).Uri;
 
         var host = (profile.Host ?? string.Empty).Trim();
-        if (string.IsNullOrWhiteSpace(host)) throw new InvalidOperationException("Wpisz adres IP lub nazwę hosta Ollama.");
+        if (string.IsNullOrWhiteSpace(host)) throw new InvalidOperationException(Loc.T("Settings.ProfileHostRequired"));
         var port = profile.Port is >= 1 and <= 65535 ? profile.Port : AppSettings.DefaultPort;
         if (host.Contains("://", StringComparison.Ordinal))
         {
             if (!Uri.TryCreate(host, UriKind.Absolute, out var supplied) ||
                 (supplied.Scheme != Uri.UriSchemeHttp && supplied.Scheme != Uri.UriSchemeHttps))
-                throw new InvalidOperationException("Wpisz poprawny adres serwera HTTP lub HTTPS.");
+                throw new InvalidOperationException(Loc.T("Settings.ProfileHostHttpInvalid"));
             return new UriBuilder(supplied.Scheme, supplied.Host, port).Uri;
         }
         var scheme = string.Equals(profile.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) ? Uri.UriSchemeHttps : Uri.UriSchemeHttp;
         try { return new UriBuilder(scheme, host, port).Uri; }
-        catch (UriFormatException exception) { throw new InvalidOperationException("Wpisz poprawny adres IP lub nazwę hosta.", exception); }
+        catch (UriFormatException exception) { throw new InvalidOperationException(Loc.T("Settings.ProfileHostInvalid"), exception); }
     }
 
     private static string FormatProfileAddress(OllamaProfile profile)
@@ -373,7 +552,7 @@ public partial class MainWindow : Window
         var value = (text ?? string.Empty).Trim();
         if (value.Length == 0)
         {
-            error = "Wpisz adres API, np. http://192.168.1.10:11434.";
+            error = Loc.T("Settings.ProfileAddressRequired");
             return false;
         }
         if (!value.Contains("://", StringComparison.Ordinal)) value = "http://" + value;
@@ -381,7 +560,7 @@ public partial class MainWindow : Window
             (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) ||
             string.IsNullOrWhiteSpace(uri.Host))
         {
-            error = "Adres API musi być poprawnym adresem HTTP lub HTTPS.";
+            error = Loc.T("Settings.ProfileAddressInvalid");
             return false;
         }
         scheme = uri.Scheme;
@@ -389,7 +568,7 @@ public partial class MainWindow : Window
         port = uri.IsDefaultPort ? (uri.Scheme == Uri.UriSchemeHttps ? 443 : 80) : uri.Port;
         if (port is < 1 or > 65535)
         {
-            error = "Port musi być liczbą od 1 do 65535.";
+            error = Loc.T("Settings.ProfilePortInvalid");
             return false;
         }
         return true;
@@ -442,12 +621,12 @@ public partial class MainWindow : Window
         });
         titleRow.Children.Add(new TextBlock
         {
-            Text = string.IsNullOrWhiteSpace(profile.Name) ? "Profil" : profile.Name,
+            Text = string.IsNullOrWhiteSpace(profile.Name) ? Loc.T("Settings.ProfileFallbackName") : profile.Name,
             FontSize = 14, FontWeight = FontWeight.Bold, Foreground = ThemeManager.BrushFor("#1B1B16"),
             VerticalAlignment = VerticalAlignment.Center
         });
-        titleRow.Children.Add(CreateProfileBadge(profile.IsCloud ? "Chmura" : "Lokalny", false));
-        if (profile.IsEnabled) titleRow.Children.Add(CreateProfileBadge("włączony", true));
+        titleRow.Children.Add(CreateProfileBadge(profile.IsCloud ? Loc.T("Settings.ProfileBadgeCloud") : Loc.T("Settings.ProfileBadgeLocal"), false));
+        if (profile.IsEnabled) titleRow.Children.Add(CreateProfileBadge(Loc.T("Settings.ProfileBadgeEnabled"), true));
         left.Children.Add(titleRow);
 
         left.Children.Add(new TextBlock
@@ -467,7 +646,7 @@ public partial class MainWindow : Window
         layout.Children.Add(left);
 
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
-        var test = new Button { Content = "Testuj", FontSize = 11, Padding = new Thickness(8, 4), VerticalAlignment = VerticalAlignment.Center };
+        var test = new Button { Content = Loc.T("Settings.ProfileTest"), FontSize = 11, Padding = new Thickness(8, 4), VerticalAlignment = VerticalAlignment.Center };
         test.Classes.Add("ghost");
         test.Click += async (_, _) => await TestProfileFromCardAsync(profile);
         actions.Children.Add(test);
@@ -484,7 +663,7 @@ public partial class MainWindow : Window
             Data = TryGetGeometry("IconCapInsert")
         }, Padding = new Thickness(5), Background = Brushes.Transparent, BorderThickness = new Thickness(0) };
         edit.Classes.Add("composerAction");
-        ToolTip.SetTip(edit, "Edytuj profil");
+        ToolTip.SetTip(edit, Loc.T("Settings.ProfileEdit"));
         edit.Click += (_, _) => OpenEditProfile(profile);
         actions.Children.Add(edit);
 
@@ -495,7 +674,7 @@ public partial class MainWindow : Window
             Data = TryGetGeometry("IconClose")
         }, Padding = new Thickness(5), Background = Brushes.Transparent, BorderThickness = new Thickness(0) };
         remove.Classes.Add("composerAction");
-        ToolTip.SetTip(remove, "Usuń profil");
+        ToolTip.SetTip(remove, Loc.T("Settings.ProfileRemove"));
         remove.Click += async (_, _) => await DeleteProfileAsync(profile);
         actions.Children.Add(remove);
 
@@ -512,12 +691,12 @@ public partial class MainWindow : Window
         if (!enabled && _settings.Profiles.Count(item => item.IsEnabled) <= 1)
         {
             toggle.IsChecked = true;
-            ShowSettingsStatus("Co najmniej jeden profil musi być włączony.", true);
+            ShowSettingsStatus(Loc.T("Settings.ProfileAtLeastOne"), true);
             return;
         }
         profile.Enabled = enabled;
         try { SettingsStore.Save(_settings.Clone()); } catch { }
-        ShowSettingsStatus(enabled ? $"Profil „{profile.Name}” włączony." : $"Profil „{profile.Name}” wyłączony.", false);
+        ShowSettingsStatus(enabled ? Loc.T("Settings.ProfileEnabled", profile.Name) : Loc.T("Settings.ProfileDisabled", profile.Name), false);
         RefreshProfilesUi();
         RefreshModelOverridesUi();
         await RefreshModelsAsync();
@@ -528,19 +707,19 @@ public partial class MainWindow : Window
         try
         {
             var models = await ClientFor(profile).GetModelsAsync(GetBaseAddressFor(profile));
-            return (true, models.Count == 0 ? "Połączono — brak modeli." : $"Połączono · modele: {models.Count}.");
+            return (true, models.Count == 0 ? Loc.T("Settings.ProfileConnected") : Loc.T("Settings.ProfileConnectedCount", models.Count));
         }
         catch (Exception exception)
         {
             var text = profile.IsCloud ? DescribeOllamaError(exception) : exception.Message;
-            return (false, $"Błąd połączenia: {text}");
+            return (false, Loc.T("Settings.ProfileConnectionError", text));
         }
     }
 
     private async Task TestProfileFromCardAsync(OllamaProfile profile)
     {
         var runtime = RuntimeFor(profile.Id);
-        runtime.Status = "Testowanie…";
+        runtime.Status = Loc.T("Settings.ProfileTestCard");
         runtime.Reachable = null;
         RefreshProfilesUi();
         var result = await TestProfileConfigurationAsync(profile);
@@ -560,21 +739,21 @@ public partial class MainWindow : Window
         var editing = _editingProfileId is Guid id ? _settings.FindProfile(id) : null;
         var hasSavedKey = editing?.IsCloud == true && !string.IsNullOrWhiteSpace(editing.ApiKey);
         ProfileApiKeyInput.PlaceholderText = hasSavedKey
-            ? "Pozostaw puste, aby zachować zapisany klucz"
-            : "Klucz z ollama.com/settings/keys";
+            ? Loc.T("Settings.ProfileApiKeyKeepPlaceholder")
+            : Loc.T("Settings.ProfileApiKeyPlaceholder");
         ProfileApiKeyHint.Text = hasSavedKey
-            ? "Zapisany klucz zostanie zachowany, jeśli pole pozostanie puste."
-            : "Klucz jest opcjonalny — możesz dodać go później.";
+            ? Loc.T("Settings.ProfileApiKeyKeepHint")
+            : Loc.T("Settings.ProfileApiKeyHint");
         ProfileFormHint.Text = isCloud
-            ? "Profil chmurowy korzysta z https://ollama.com:443 — prompty i odpowiedzi są przetwarzane w chmurze Ollama."
-            : "Wybierz typ profilu, sprawdź adres i zapisz.";
+            ? Loc.T("Settings.ProfileCloudHint")
+            : Loc.T("Settings.ProfileFormHint");
     }
 
     private void OpenProfileForm(Guid? editingProfileId)
     {
         _editingProfileId = editingProfileId;
         var profile = editingProfileId is Guid id ? _settings.FindProfile(id) : null;
-        ProfileFormTitle.Text = profile is null ? "Dodaj profil" : "Edytuj profil";
+        ProfileFormTitle.Text = profile is null ? Loc.T("Settings.ProfileAddTitle") : Loc.T("Settings.ProfileEditTitle");
         ProfileNameInput.Text = profile?.Name ?? string.Empty;
         ProfileTypePicker.SelectedIndex = profile?.IsCloud == true ? 1 : 0;
         ProfileDefaultToggle.IsChecked = profile is null || (!profile.IsCloud && profile.UseDefaultServer);
@@ -607,7 +786,7 @@ public partial class MainWindow : Window
         var name = (ProfileNameInput.Text ?? string.Empty).Trim();
         if (name.Length == 0)
         {
-            error = "Podaj nazwę profilu.";
+            error = Loc.T("Settings.ProfileNameRequired");
             return false;
         }
         var isCloud = ProfileTypePicker.SelectedIndex == 1;
@@ -663,11 +842,11 @@ public partial class MainWindow : Window
             var index = _settings.Profiles.FindIndex(item => item.Id == profile.Id);
             if (index >= 0) _settings.Profiles[index] = profile;
         }
-        try { SettingsStore.Save(_settings.Clone()); } catch (Exception exception) { ShowProfileFormStatus($"Nie udało się zapisać: {exception.Message}", true); return; }
+        try { SettingsStore.Save(_settings.Clone()); } catch (Exception exception) { ShowProfileFormStatus(Loc.T("Settings.SaveFailed", exception.Message), true); return; }
         _editingProfileId = null;
         ProfileFormPanel.IsVisible = false;
         ProfileFormStatusText.IsVisible = false;
-        ShowSettingsStatus(isNew ? $"Dodano profil „{profile.Name}”." : $"Zapisano profil „{profile.Name}”.", false);
+        ShowSettingsStatus(isNew ? Loc.T("Settings.ProfileAdded", profile.Name) : Loc.T("Settings.ProfileSaved", profile.Name), false);
         RefreshProfilesUi();
         RefreshModelOverridesUi();
         _ = RefreshModelsAsync();
@@ -681,7 +860,7 @@ public partial class MainWindow : Window
             return;
         }
         ProfileTestButton.IsEnabled = false;
-        ShowProfileFormStatus("Testowanie połączenia…", false);
+        ShowProfileFormStatus(Loc.T("Settings.ProfileTesting"), false);
         try
         {
             var result = await TestProfileConfigurationAsync(profile);
@@ -704,10 +883,10 @@ public partial class MainWindow : Window
     {
         if (_settings.Profiles.Count <= 1)
         {
-            await DialogService.ShowAsync(this, "Nie można usunąć jedynego profilu.", "Profile");
+            await DialogService.ShowAsync(this, Loc.T("Settings.ProfileDeleteOnly"), Loc.T("Settings.Category.Profiles"));
             return;
         }
-        if (!await DialogService.ConfirmAsync(this, $"Usunąć profil „{profile.Name}”?", "Usuń profil")) return;
+        if (!await DialogService.ConfirmAsync(this, Loc.T("Settings.ProfileDeleteConfirm", profile.Name), Loc.T("Settings.ProfileDeleteTitle"))) return;
         _settings.Profiles.RemoveAll(item => item.Id == profile.Id);
         _profileRuntimes.Remove(profile.Id);
         if (_editingProfileId == profile.Id)
@@ -723,7 +902,7 @@ public partial class MainWindow : Window
         }
         if (_settings.ActiveProfileId == profile.Id) _settings.ActiveProfileId = _settings.Profiles[0].Id;
         try { SettingsStore.Save(_settings.Clone()); } catch { }
-        ShowSettingsStatus($"Usunięto profil „{profile.Name}”.", false);
+        ShowSettingsStatus(Loc.T("Settings.ProfileDeleted", profile.Name), false);
         RefreshProfilesUi();
         RefreshModelOverridesUi();
         await RefreshModelsAsync();
@@ -768,7 +947,7 @@ public partial class MainWindow : Window
             !TryParseOptionalInt(DefaultTopKBox.Text, out var topK) ||
             !TryParseOptionalInt(DefaultSeedBox.Text, out var seed))
         {
-            ShowSettingsStatus("Nieprawidłowe wartości domyślne generowania.", true);
+            ShowSettingsStatus(Loc.T("Settings.InvalidDefaults"), true);
             return;
         }
         var numCtx = DefaultNumCtxPicker.SelectedIndex >= 0 && DefaultNumCtxPicker.SelectedIndex < DefaultNumCtxValues.Length
@@ -780,9 +959,9 @@ public partial class MainWindow : Window
         try
         {
             SettingsStore.Save(_settings.Clone());
-            ShowSettingsStatus("Domyślne ustawienia modeli zapisane.", false);
+            ShowSettingsStatus(Loc.T("Settings.DefaultsSaved"), false);
         }
-        catch (Exception exception) { ShowSettingsStatus($"Nie udało się zapisać: {exception.Message}", true); }
+        catch (Exception exception) { ShowSettingsStatus(Loc.T("Settings.SaveFailed", exception.Message), true); }
         RefreshModelOverridesUi();
         UpdateContextRing();
     }
@@ -790,13 +969,13 @@ public partial class MainWindow : Window
     private static string DescribeOptions(GenerationOptions options)
     {
         var parts = new List<string>();
-        if (options.NumCtx is { } ctx) parts.Add($"Kontekst {ctx}");
+        if (options.NumCtx is { } ctx) parts.Add(Loc.T("Settings.DescribeContext", ctx));
         if (options.Temperature is { } temp) parts.Add($"Temp {temp.ToString("0.##", CultureInfo.InvariantCulture)}");
         if (options.TopP is { } topP) parts.Add($"top_p {topP.ToString("0.##", CultureInfo.InvariantCulture)}");
         if (options.TopK is { } topK) parts.Add($"top_k {topK}");
         if (options.Seed is { } seed) parts.Add($"seed {seed}");
         if (options.RepeatPenalty is { } repeat) parts.Add($"rep {repeat.ToString("0.##", CultureInfo.InvariantCulture)}");
-        if (options.NumPredict is { } predict) parts.Add($"max {predict}");
+        if (options.NumPredict is { } predict) parts.Add(Loc.T("Settings.DescribeMax", predict));
         return parts.Count == 0 ? "Auto (Ollama)" : string.Join(" · ", parts);
     }
 
@@ -840,7 +1019,7 @@ public partial class MainWindow : Window
         if (_settings.DefaultModelProfileId is not Guid profileId || string.IsNullOrWhiteSpace(_settings.DefaultModel))
             return string.Empty;
         var profile = _settings.FindProfile(profileId);
-        return $"{_settings.DefaultModel} — {profile?.Name ?? "profil"} (niedostępny)";
+        return Loc.T("Settings.ProfileUnavailable", _settings.DefaultModel, profile?.Name ?? Loc.T("Settings.ProfileFallbackProfile"));
     }
 
     private ModelChoice? ResolveDefaultChoice()
@@ -971,21 +1150,21 @@ public partial class MainWindow : Window
         if (!hasSelection)
         {
             OverrideSummaryText.Text = _availableModels.Count == 0
-                ? "Brak modeli — połącz się z Ollamą, aby ustawić nadpisania."
-                : "Wybierz model, aby ustawić nadpisanie.";
+                ? Loc.T("Settings.OverridesNoModels")
+                : Loc.T("Settings.OverrideSelectModel");
             OverrideSummaryText.Foreground = ThemeManager.BrushFor("#7A7A6E");
             ClearOverrideButton.IsVisible = false;
         }
         else if (custom is null)
         {
             var profileId = Guid.ParseExact(choice!.ProfileId, "N");
-            OverrideSummaryText.Text = $"{choice.Model} — {choice.ProfileName} · dziedziczy: {DescribeOptions(_settings.ResolveModelOptions(profileId, choice.Model))}";
+            OverrideSummaryText.Text = Loc.T("Settings.OverrideInherits", choice.Model, choice.ProfileName, DescribeOptions(_settings.ResolveModelOptions(profileId, choice.Model)));
             OverrideSummaryText.Foreground = ThemeManager.BrushFor("#7A7A6E");
             ClearOverrideButton.IsVisible = false;
         }
         else
         {
-            OverrideSummaryText.Text = $"{choice!.Model} — {choice.ProfileName} · nadpisane: {DescribeOptions(custom)}";
+            OverrideSummaryText.Text = Loc.T("Settings.OverrideOverridden", choice!.Model, choice.ProfileName, DescribeOptions(custom));
             OverrideSummaryText.Foreground = ThemeManager.BrushFor("#5E8C2C");
             ClearOverrideButton.IsVisible = true;
         }
@@ -995,19 +1174,19 @@ public partial class MainWindow : Window
             {
                 TrySplitModelKey(pair.Key, out var profileId, out var model);
                 var profile = _settings.FindProfile(profileId);
-                return (Key: pair.Key, Model: model, ProfileId: profileId, ProfileName: profile?.Name ?? "Usunięty profil", IsCloud: profile?.IsCloud == true, Options: pair.Value);
+                return (Key: pair.Key, Model: model, ProfileId: profileId, ProfileName: profile?.Name ?? Loc.T("Settings.ProfileDeletedLabel"), IsCloud: profile?.IsCloud == true, Options: pair.Value);
             })
             .OrderBy(entry => entry.ProfileName, StringComparer.OrdinalIgnoreCase)
             .ThenBy(entry => entry.Model, StringComparer.OrdinalIgnoreCase)
             .ToList();
-        OverridesExpanderButton.Content = $"{(_overridesExpanded ? "▾" : "▸")} Nadpisane modele ({entries.Count})";
+        OverridesExpanderButton.Content = Loc.T("Settings.OverriddenModels", _overridesExpanded ? "▾" : "▸", entries.Count);
         OverriddenModelsScroll.IsVisible = _overridesExpanded;
         OverriddenModelsPanel.Children.Clear();
         if (entries.Count == 0)
         {
             OverriddenModelsPanel.Children.Add(new TextBlock
             {
-                Text = "Brak nadpisań — wszystkie modele korzystają z ustawień domyślnych.",
+                Text = Loc.T("Settings.OverridesEmpty"),
                 FontSize = 12, Foreground = ThemeManager.BrushFor("#7A7A6E"), TextWrapping = TextWrapping.Wrap
             });
             return;
@@ -1029,19 +1208,19 @@ public partial class MainWindow : Window
             row.Children.Add(info);
 
             var captured = entry;
-            var edit = new Button { Content = "Edytuj", FontSize = 11, Padding = new Thickness(8, 3) };
+            var edit = new Button { Content = Loc.T("Common.Edit"), FontSize = 11, Padding = new Thickness(8, 3) };
             edit.Classes.Add("ghost");
             edit.Click += async (_, _) =>
             {
                 _overrideSelectedKey = captured.Key;
-                OverrideModelPicker.SetSelectedKeySilently(captured.Key, FindAvailableChoice(captured.Key) is null ? $"{captured.Model} — {captured.ProfileName} (niedostępny)" : null);
+                OverrideModelPicker.SetSelectedKeySilently(captured.Key, FindAvailableChoice(captured.Key) is null ? Loc.T("Settings.OverrideUnavailable", captured.Model, captured.ProfileName) : null);
                 RefreshOverrideSummaryAndList();
                 await EditModelOverrideAsync(captured.ProfileId, captured.Model, captured.ProfileName);
             };
             Grid.SetColumn(edit, 1);
             row.Children.Add(edit);
 
-            var remove = new Button { Content = "Usuń", FontSize = 11, Padding = new Thickness(8, 3) };
+            var remove = new Button { Content = Loc.T("Common.Remove"), FontSize = 11, Padding = new Thickness(8, 3) };
             remove.Classes.Add("ghost");
             remove.Click += (_, _) =>
             {
@@ -1117,7 +1296,7 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            ShowSettingsStatus($"Nie udało się zapisać motywu: {exception.Message}", true);
+            ShowSettingsStatus(Loc.T("Settings.ThemeSaveFailed", exception.Message), true);
         }
     }
 
@@ -1146,6 +1325,7 @@ public partial class MainWindow : Window
         Icon = ThemeManager.WindowIcon;
         var logo = ThemeManager.IsModern ? ModernLogo.Value : RetroLogo.Value;
         WelcomeLogo.Source = logo;
+        AboutLogo.Source = logo;
         BrandIcon.Source = logo;
         ModelPicker.BrandIcon = logo;
     }
@@ -1229,10 +1409,10 @@ public partial class MainWindow : Window
     private static string DescribeOllamaError(Exception exception)
     {
         if (exception is HttpRequestException { StatusCode: System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden })
-            return "brak lub nieprawidłowy klucz API Ollama Cloud (401/403).";
+            return Loc.T("Error.CloudAuth");
         var text = exception.Message;
         if (text.Contains("401", StringComparison.Ordinal) || text.Contains("Unauthorized", StringComparison.OrdinalIgnoreCase))
-            return "brak lub nieprawidłowy klucz API Ollama Cloud (401/403).";
+            return Loc.T("Error.CloudAuth");
         return text;
     }
 
@@ -1254,18 +1434,18 @@ public partial class MainWindow : Window
         try
         {
             PersistSettings(silent: false);
-            ShowSettingsStatus("Ustawienia zostały zapisane.", false);
+            ShowSettingsStatus(Loc.T("Settings.SettingsSaved"), false);
         }
         catch (Exception exception)
         {
-            ShowSettingsStatus($"Nie udało się zapisać ustawień: {exception.Message}", true);
+            ShowSettingsStatus(Loc.T("Settings.SettingsSaveFailed", exception.Message), true);
             return;
         }
         await RefreshModelsAsync();
     }
 
     private string UserDisplayName =>
-        string.IsNullOrWhiteSpace(_settings.NormalizedNickname) ? "Ty" : _settings.NormalizedNickname;
+        string.IsNullOrWhiteSpace(_settings.NormalizedNickname) ? Loc.T("Message.You") : _settings.NormalizedNickname;
 
     // ----- Rozmowy -----
 
@@ -1287,7 +1467,7 @@ public partial class MainWindow : Window
     {
         _conversation.Clear();
         SetPrivateMode(privateMode);
-        _activeChat = new ChatSession { Title = _isPrivateMode ? "Tryb prywatny" : "Nowa rozmowa" };
+        _activeChat = new ChatSession { Title = _isPrivateMode ? Loc.T("Chat.PrivateTitle") : Loc.T("Chat.NewTitle") };
         UpdateBusyState();
         ChatTitle.Text = _activeChat.Title;
         _changingChatSelection = true;
@@ -1306,8 +1486,8 @@ public partial class MainWindow : Window
         SetComposerMode(false);
         UpdateFolderUi();
         WelcomeDescription.Text = _isPrivateMode
-            ? "Tryb prywatny NOIR jest aktywny. Ta rozmowa nie trafi do historii i zniknie po zamknięciu aplikacji."
-            : "Wybierz model u góry i wpisz wiadomość, aby rozpocząć.";
+            ? Loc.T("Welcome.PrivateDescription")
+            : Loc.T("Welcome.StartDescription");
         _ = ApplyModelForCurrentChatAsync();
         MessageInput.Focus();
     }
@@ -1365,19 +1545,19 @@ public partial class MainWindow : Window
 
     private async void ExportHistory_Click(object? sender, RoutedEventArgs e)
     {
-        if (_isBusy) { await DialogService.ShowAsync(this, "Poczekaj na zakończenie generowania.", "Eksport historii"); return; }
-        if (_chats.Count == 0) { await DialogService.ShowAsync(this, "Historia rozmów jest pusta.", "Eksport historii"); return; }
+        if (_isBusy) { await DialogService.ShowAsync(this, Loc.T("History.Busy"), Loc.T("History.ExportTitle")); return; }
+        if (_chats.Count == 0) { await DialogService.ShowAsync(this, Loc.T("History.ExportEmpty"), Loc.T("History.ExportTitle")); return; }
         try
         {
             var choose = await DialogService.ChooseAsync(
-                this, "Eksport historii",
-                $"Zostanie wyeksportowanych {_chats.Count} rozmów do pliku JSON (bez ustawień i profili serwerów). Plik zawiera treść rozmów i może być duży, jeśli są w nich obrazy.",
-                "Eksportuj JSON", "Anuluj");
+                this, Loc.T("History.ExportTitle"),
+                Loc.T("History.ExportDescription", _chats.Count),
+                Loc.T("History.ExportJson"), Loc.T("Common.Cancel"));
             if (choose != "primary") return;
             var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
-                Title = "Eksport historii rozmów",
-                SuggestedFileName = $"PromptLama-historia-{DateTime.Now:yyyyMMdd-HHmm}.json",
+                Title = Loc.T("History.ExportDialogTitle"),
+                SuggestedFileName = $"PromptLama-{Loc.T("History.ExportFilePrefix")}-{DateTime.Now:yyyyMMdd-HHmm}.json",
                 DefaultExtension = "json",
                 FileTypeChoices = [new FilePickerFileType("JSON (*.json)") { Patterns = ["*.json"] }]
             });
@@ -1392,22 +1572,22 @@ public partial class MainWindow : Window
                 Chats = _chats
             };
             await File.WriteAllTextAsync(path, JsonSerializer.Serialize(exported, new JsonSerializerOptions { WriteIndented = true }));
-            await DialogService.ShowAsync(this, $"Wyeksportowano {_chats.Count} rozmów do:\n{path}", "Eksport historii");
+            await DialogService.ShowAsync(this, Loc.T("History.ExportedCount", _chats.Count, path), Loc.T("History.ExportTitle"));
         }
         catch (Exception exception)
         {
-            await DialogService.ShowAsync(this, $"Nie udało się wyeksportować historii: {exception.Message}", "Eksport historii");
+            await DialogService.ShowAsync(this, Loc.T("History.ExportFailed", exception.Message), Loc.T("History.ExportTitle"));
         }
     }
 
     private async void ImportHistory_Click(object? sender, RoutedEventArgs e)
     {
-        if (_isBusy) { await DialogService.ShowAsync(this, "Poczekaj na zakończenie generowania.", "Import historii"); return; }
+        if (_isBusy) { await DialogService.ShowAsync(this, Loc.T("History.Busy"), Loc.T("History.ImportTitle")); return; }
         try
         {
             var file = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
             {
-                Title = "Import historii rozmów", AllowMultiple = false,
+                Title = Loc.T("History.ImportDialogTitle"), AllowMultiple = false,
                 FileTypeFilter = [new FilePickerFileType("JSON (*.json)") { Patterns = ["*.json"] }, FilePickerFileTypes.All]
             });
             var path = file.FirstOrDefault()?.TryGetLocalPath();
@@ -1415,7 +1595,7 @@ public partial class MainWindow : Window
             var info = new FileInfo(path);
             if (info.Length > 150 * 1024 * 1024)
             {
-                await DialogService.ShowAsync(this, "Plik jest zbyt duży (limit 150 MB).", "Import historii");
+                await DialogService.ShowAsync(this, Loc.T("History.ImportTooLarge"), Loc.T("History.ImportTitle"));
                 return;
             }
             var json = await File.ReadAllTextAsync(path);
@@ -1434,19 +1614,19 @@ public partial class MainWindow : Window
             foreach (var chat in imported)
             {
                 chat.Messages = chat.Messages.Where(message => message.Role is "user" or "assistant").ToList();
-                if (string.IsNullOrWhiteSpace(chat.Title)) chat.Title = "Importowana rozmowa";
+                if (string.IsNullOrWhiteSpace(chat.Title)) chat.Title = Loc.T("Chat.ImportedTitle");
                 if (chat.Id == Guid.Empty) chat.Id = Guid.NewGuid();
             }
             imported = imported.Where(chat => chat.Messages.Count > 0).GroupBy(chat => chat.Id).Select(group => group.First()).ToList();
             if (imported.Count == 0)
             {
-                await DialogService.ShowAsync(this, "Nie znaleziono rozmów do importu.", "Import historii");
+                await DialogService.ShowAsync(this, Loc.T("History.ImportNotFound"), Loc.T("History.ImportTitle"));
                 return;
             }
             var choice = await DialogService.ChooseAsync(
-                this, "Import historii",
-                $"Znaleziono {imported.Count} rozmów.\n\nScal — doda nowe i zaktualizuje istniejące o tym samym ID (nowsza data).\nZastąp — usunie obecną historię i zastąpi ją importem.",
-                "Scal", "Zastąp");
+                this, Loc.T("History.ImportTitle"),
+                Loc.T("History.ImportFound", imported.Count),
+                Loc.T("History.Merge"), Loc.T("History.Replace"));
             if (choice is null) return;
             var merge = choice == "primary";
             int added = 0, updated = 0, skipped = 0;
@@ -1477,15 +1657,15 @@ public partial class MainWindow : Window
             RefreshHistoryList();
             StartNewChat();
             await SaveChatsAsync();
-            await DialogService.ShowAsync(this, $"Import zakończony. Dodano: {added}, zaktualizowano: {updated}, pominięto: {skipped}.", "Import historii");
+            await DialogService.ShowAsync(this, Loc.T("History.ImportSummary", added, updated, skipped), Loc.T("History.ImportTitle"));
         }
         catch (JsonException exception)
         {
-            await DialogService.ShowAsync(this, $"Plik nie jest poprawnym eksportem historii: {exception.Message}", "Import historii");
+            await DialogService.ShowAsync(this, Loc.T("History.ImportInvalidJson", exception.Message), Loc.T("History.ImportTitle"));
         }
         catch (Exception exception)
         {
-            await DialogService.ShowAsync(this, $"Nie udało się zaimportować historii: {exception.Message}", "Import historii");
+            await DialogService.ShowAsync(this, Loc.T("History.ImportFailed", exception.Message), Loc.T("History.ImportTitle"));
         }
     }
 
@@ -1493,11 +1673,11 @@ public partial class MainWindow : Window
     {
         if (_chats.Count == 0)
         {
-            await DialogService.ShowAsync(this, "Historia rozmów jest już pusta.", "Historia rozmów");
+            await DialogService.ShowAsync(this, Loc.T("History.AlreadyEmpty"), Loc.T("Settings.Category.History"));
             return;
         }
 
-        if (!await DialogService.ConfirmAsync(this, "Usunąć wszystkie zapisane rozmowy? Tej operacji nie można cofnąć.", "Wyczyść historię"))
+        if (!await DialogService.ConfirmAsync(this, Loc.T("History.ClearConfirm"), Loc.T("History.ClearTitle")))
         {
             return;
         }
@@ -1516,15 +1696,21 @@ public partial class MainWindow : Window
         if (choice is not null && Guid.TryParseExact(choice.ProfileId, "N", out var profileId) && _settings.FindProfile(profileId) is { } selectedProfile)
         {
             try { return GetBaseAddressFor(selectedProfile).AbsoluteUri.TrimEnd('/'); }
-            catch { return "nieprawidłowy adres"; }
+            catch { return Loc.T("Models.InvalidAddress"); }
         }
         var first = _settings.GetEnabledProfiles().FirstOrDefault() ?? _settings.Profiles.FirstOrDefault();
         if (first is not null)
         {
             try { return GetBaseAddressFor(first).AbsoluteUri.TrimEnd('/'); }
-            catch { return "nieprawidłowy adres"; }
+            catch { return Loc.T("Models.InvalidAddress"); }
         }
-        return "brak profilu";
+        return Loc.T("Models.NoProfile");
+    }
+
+    private void SetModelPickerEmptyText(string key)
+    {
+        _modelPickerEmptyKey = key;
+        ModelPicker.SetEmptyText(Loc.T(key));
     }
 
     private async Task RefreshModelsAsync()
@@ -1557,7 +1743,7 @@ public partial class MainWindow : Window
             _loadedModelDetails.Clear();
             _unsupportedThinkingModels.Clear();
             _contextLengths.Clear();
-            ModelPicker.SetEmptyText("Wybierz model");
+            SetModelPickerEmptyText("Models.SelectModel");
 
             var errors = new List<string>();
             foreach (var result in results)
@@ -1568,8 +1754,8 @@ public partial class MainWindow : Window
                     runtime.Reachable = true;
                     runtime.ModelCount = result.Models.Count;
                     runtime.Status = result.Models.Count == 0
-                        ? "Połączono — brak modeli."
-                        : $"Połączono · modele: {result.Models.Count}.";
+                        ? Loc.T("Settings.ProfileConnected")
+                        : Loc.T("Settings.ProfileConnectedCount", result.Models.Count);
                     var profileKey = result.Profile.Id.ToString("N");
                     foreach (var model in result.Models)
                     {
@@ -1582,7 +1768,7 @@ public partial class MainWindow : Window
                 {
                     runtime.Reachable = false;
                     runtime.ModelCount = 0;
-                    runtime.Status = $"Błąd: {result.Error}";
+                    runtime.Status = Loc.T("Settings.ProfileStatusError", result.Error);
                     errors.Add($"{result.Profile.Name}: {result.Error}");
                 }
             }
@@ -1593,12 +1779,12 @@ public partial class MainWindow : Window
             if (enabledProfiles.Count == 0)
             {
                 ModelPicker.SetSelectedKeySilently(null);
-                ModelPicker.SetEmptyText("Brak włączonych profili");
+                SetModelPickerEmptyText("Models.NoEnabledProfiles");
                 RenderCapabilityIndicators([]);
-                WelcomeDescription.Text = "Włącz co najmniej jeden profil w Ustawienia → Profile.";
+                WelcomeDescription.Text = Loc.T("Welcome.NoProfiles");
                 RefreshModelOverridesUi();
                 UpdateContextRing();
-                SetConnectionState(ConnectionState.Offline, "Brak włączonych profili.");
+                SetConnectionState(ConnectionState.Offline, Loc.T("Connection.EmptyProfiles"));
                 return;
             }
 
@@ -1613,10 +1799,10 @@ public partial class MainWindow : Window
             if (_availableModels.Count == 0)
             {
                 RenderCapabilityIndicators([]);
-                ModelPicker.SetEmptyText(errors.Count > 0 ? "Brak dostępnych modeli" : "Brak pobranych modeli");
+                SetModelPickerEmptyText(errors.Count > 0 ? "Models.NoAvailable" : "Models.NoDownloaded");
                 WelcomeDescription.Text = errors.Count > 0
-                    ? $"Nie udało się pobrać modeli z włączonych profili. {string.Join(" · ", errors)}"
-                    : "Połączone profile nie mają pobranych modeli.";
+                    ? Loc.T("Welcome.ModelsFetchFailed", string.Join(" · ", errors))
+                    : Loc.T("Welcome.NoDownloadedModels");
                 RefreshModelOverridesUi();
                 UpdateContextRing();
                 SetConnectionState(errors.Count > 0 ? ConnectionState.Offline : ConnectionState.NoModels,
@@ -1624,9 +1810,9 @@ public partial class MainWindow : Window
                 return;
             }
 
-            WelcomeDescription.Text = "Wybierz model u góry i wpisz wiadomość, aby rozpocząć.";
+            WelcomeDescription.Text = Loc.T("Welcome.StartDescription");
             RefreshModelOverridesUi();
-            SetConnectionState(ConnectionState.Connected, errors.Count > 0 ? $"Część profili niedostępna: {string.Join(" · ", errors)}" : null);
+            SetConnectionState(ConnectionState.Connected, errors.Count > 0 ? Loc.T("Connection.PartialProfiles", string.Join(" · ", errors)) : null);
             await RefreshSelectedModelCapabilitiesAsync();
             UpdateContextRing();
         }
@@ -1637,8 +1823,8 @@ public partial class MainWindow : Window
             RenderCapabilityIndicators([]);
             ModelPicker.SetModels([], BuildFavoriteKeys());
             ModelPicker.SetSelectedKeySilently(null);
-            ModelPicker.SetEmptyText("Ollama niedostępna");
-            WelcomeDescription.Text = $"Nie udało się pobrać listy modeli. {exception.Message}";
+            SetModelPickerEmptyText("Models.OllamaUnavailable");
+            WelcomeDescription.Text = Loc.T("Welcome.ModelsListFailed", exception.Message);
             SetConnectionState(ConnectionState.Offline, exception.Message);
             RefreshModelOverridesUi();
             UpdateContextRing();
@@ -1654,14 +1840,15 @@ public partial class MainWindow : Window
     private void SetConnectionState(ConnectionState state, string? detail = null)
     {
         _connectionState = state;
+        _connectionDetail = detail;
 
         var (color, label) = state switch
         {
-            ConnectionState.Connecting => ("#C08A2E", "Łączenie"),
-            ConnectionState.Connected => ("#7CB342", "Połączono"),
-            ConnectionState.NoModels => ("#C08A2E", "Brak modeli"),
-            ConnectionState.Offline => ("#A8402F", "Brak połączenia"),
-            _ => ("#A8402F", "Błąd połączenia")
+            ConnectionState.Connecting => ("#C08A2E", Loc.T("Connection.Connecting")),
+            ConnectionState.Connected => ("#7CB342", Loc.T("Connection.Connected")),
+            ConnectionState.NoModels => ("#C08A2E", Loc.T("Connection.NoModels")),
+            ConnectionState.Offline => ("#A8402F", Loc.T("Connection.Offline")),
+            _ => ("#A8402F", Loc.T("Connection.Error"))
         };
 
         ConnectionIcon.Stroke = ThemeManager.BrushFor(color);
@@ -1669,7 +1856,7 @@ public partial class MainWindow : Window
 
         var tip = $"{label} · {DescribeSelectedEndpoint()}";
         if (!string.IsNullOrWhiteSpace(detail)) tip += $"\n{detail}";
-        tip += "\nKliknij, aby ponowić połączenie.";
+        tip += "\n" + Loc.T("Connection.ReconnectHint");
         ToolTip.SetTip(ConnectionButton, tip);
     }
 
@@ -1680,8 +1867,8 @@ public partial class MainWindow : Window
         RenderCapabilityIndicators([]);
         ModelPicker.SetModels([], BuildFavoriteKeys());
         ModelPicker.SetSelectedKeySilently(null);
-        ModelPicker.SetEmptyText("Ollama niedostępna");
-        WelcomeDescription.Text = $"Nie udało się połączyć z Ollama. {exception.Message}";
+        SetModelPickerEmptyText("Models.OllamaUnavailable");
+        WelcomeDescription.Text = Loc.T("Welcome.ConnectFailed", exception.Message);
         SetConnectionState(ConnectionState.Offline, exception.Message);
         RefreshModelOverridesUi();
     }
@@ -1694,7 +1881,7 @@ public partial class MainWindow : Window
             UpdateQueueUi();
             activeGeneration.Cancel();
             SendButton.IsEnabled = false;
-            SetConnectionState(ConnectionState.Connecting, "Przerywanie generowania…");
+            SetConnectionState(ConnectionState.Connecting, Loc.T("Connection.Aborting"));
             return;
         }
 
@@ -1707,13 +1894,13 @@ public partial class MainWindow : Window
         {
             var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
             {
-                Title = "Wybierz pliki", AllowMultiple = true,
-                FileTypeFilter = [new FilePickerFileType("Obsługiwane pliki")
+                Title = Loc.T("Attachments.PickTitle"), AllowMultiple = true,
+                FileTypeFilter = [new FilePickerFileType(Loc.T("Attachments.SupportedFiles"))
                 { Patterns = ImageExtensions.Concat(TextExtensions).Append(".pdf").Select(extension => "*" + extension).ToArray() }, FilePickerFileTypes.All]
             });
             AddAttachments(files.Select(file => file.TryGetLocalPath()).OfType<string>());
         }
-        catch (Exception exception) { await DialogService.ShowAsync(this, exception.Message, "Załączniki"); }
+        catch (Exception exception) { await DialogService.ShowAsync(this, exception.Message, Loc.T("Attachments.Title")); }
     }
 
     private void Window_PreviewDragOver(object? sender, DragEventArgs e)
@@ -1741,7 +1928,7 @@ public partial class MainWindow : Window
 
             if (_attachments.Count >= MaxAttachmentCount)
             {
-                rejected.Add($"Maksymalna liczba załączników to {MaxAttachmentCount}.");
+                rejected.Add(Loc.T("Attachments.TooMany", MaxAttachmentCount));
                 break;
             }
 
@@ -1750,7 +1937,7 @@ public partial class MainWindow : Window
             var isPdf = string.Equals(extension, ".pdf", StringComparison.OrdinalIgnoreCase);
             if (!isImage && !isPdf && !TextExtensions.Contains(extension))
             {
-                rejected.Add($"{Path.GetFileName(path)} — ten typ pliku nie jest obsługiwany.");
+                rejected.Add(Loc.T("Attachments.Unsupported", Path.GetFileName(path)));
                 continue;
             }
 
@@ -1759,13 +1946,13 @@ public partial class MainWindow : Window
                 var file = new FileInfo(path);
                 if (!file.Exists)
                 {
-                    rejected.Add($"{Path.GetFileName(path)} — plik nie istnieje.");
+                    rejected.Add(Loc.T("Attachments.Missing", Path.GetFileName(path)));
                     continue;
                 }
 
                 if (file.Length > MaxAttachmentSizeBytes)
                 {
-                    rejected.Add($"{file.Name} — plik przekracza limit 20 MB.");
+                    rejected.Add(Loc.T("Attachments.TooLarge", file.Name));
                     continue;
                 }
 
@@ -1781,7 +1968,7 @@ public partial class MainWindow : Window
 
         if (rejected.Count > 0)
         {
-            await DialogService.ShowAsync(this, string.Join(Environment.NewLine, rejected), "Nie dodano części plików");
+            await DialogService.ShowAsync(this, string.Join(Environment.NewLine, rejected), Loc.T("Attachments.RejectedTitle"));
         }
     }
 
@@ -1872,7 +2059,7 @@ public partial class MainWindow : Window
         foreach (var extra in available.Where(key => !known.Contains(key)).OrderBy(key => key, StringComparer.OrdinalIgnoreCase))
         {
             CapabilityPanel.Children.Add(CreateCapabilityBadge(
-                (extra, "IconCapGeneric", extra.ToUpperInvariant(), $"Możliwość zgłoszona przez model: {extra}."), true));
+                (extra, "IconCapGeneric", extra.ToUpperInvariant(), Loc.T("Capability.Extra", extra)), true));
         }
 
         ModelPicker.SetCustomToolTip(ModelPicker.SelectedChoice is null && available.Count == 0
@@ -1886,7 +2073,7 @@ public partial class MainWindow : Window
         var panel = new StackPanel { Width = 376, Spacing = 8 };
         panel.Children.Add(new TextBlock
         {
-            Text = "MOŻLIWOŚCI MODELU", FontSize = 10, LetterSpacing = 1,
+            Text = Loc.T("Capability.Heading"), FontSize = 10, LetterSpacing = 1,
             Foreground = ThemeManager.BrushFor("#7A7A6E")
         });
 
@@ -1909,7 +2096,7 @@ public partial class MainWindow : Window
             });
             text.Children.Add(new TextBlock
             {
-                Text = supported ? description : "Model nie zgłasza tej możliwości.",
+                Text = supported ? description : Loc.T("Capability.Unsupported"),
                 FontSize = 11, TextWrapping = TextWrapping.Wrap,
                 Foreground = ThemeManager.BrushFor("#5A5A4E")
             });
@@ -1927,11 +2114,11 @@ public partial class MainWindow : Window
         foreach (var capability in CapabilityDefinitions)
         {
             var color = CapabilityColors.TryGetValue(capability.Key, out var accent) ? accent : CapabilityColors["generic"];
-            AddRow(capability.Title, capability.Description, capability.GeometryKey, color, available.Contains(capability.Key));
+            AddRow(capability.Title, Loc.T(capability.Description), capability.GeometryKey, color, available.Contains(capability.Key));
         }
         var known = CapabilityDefinitions.Select(definition => definition.Key).Append("completion").ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var extra in available.Where(key => !known.Contains(key)).OrderBy(key => key, StringComparer.OrdinalIgnoreCase))
-            AddRow(extra.ToUpperInvariant(), $"Możliwość zgłoszona przez model: {extra}.", "IconCapGeneric",
+            AddRow(extra.ToUpperInvariant(), Loc.T("Capability.Extra", extra), "IconCapGeneric",
                 CapabilityColors["generic"], true);
         return panel;
     }
@@ -1956,17 +2143,17 @@ public partial class MainWindow : Window
         ToolsToggle.IsEnabled = supportsTools && hasFolder;
         ToolsLabel.Foreground = ThemeManager.BrushFor(supportsTools && hasFolder ? "#1B1B16" : "#B3B1A2");
         ToolTip.SetTip(ToolsToggle, !supportsTools
-            ? "Wybrany model nie zgłasza obsługi narzędzi, więc Tools jest wyłączony."
+            ? Loc.T("Options.ToolsUnsupported")
             : !hasFolder
-                ? "Najpierw wybierz folder (Otwórz folder), aby korzystać z narzędzi plikowych."
-                : "Narzędzia plikowe: odczyt, zapis, edycja i usuwanie w wybranym folderze.");
+                ? Loc.T("Options.NeedFolder")
+                : Loc.T("Options.FolderToolsReady"));
 
         ToolTip.SetTip(ThinkingToggle, supportsThinking
-            ? "Osobny tryb rozumowania. Model zgłasza obsługę Thinking."
-            : "Wybrany model nie zgłasza obsługi Thinking, więc opcja jest wyłączona.");
+            ? Loc.T("Options.ThinkingReady")
+            : Loc.T("Options.ThinkingUnsupported"));
         ToolTip.SetTip(WebSearchToggle, supportsTools
-            ? "Lokalny model wyszukuje przez DuckDuckGo. Zapytanie trafia do internetu."
-            : "Wybrany model nie zgłasza obsługi narzędzi, więc Web Search jest wyłączony.");
+            ? Loc.T("Options.WebSearchReady")
+            : Loc.T("Options.WebSearchUnsupported"));
     }
 
     private Control CreateCapabilityBadge((string Key, string GeometryKey, string Title, string Description) capability, bool supported)
@@ -2015,7 +2202,7 @@ public partial class MainWindow : Window
         });
         tip.Children.Add(new TextBlock
         {
-            Text = supported ? capability.Description : "Model nie zgłasza tej możliwości.",
+            Text = supported ? Loc.T(capability.Description) : Loc.T("Capability.Unsupported"),
             FontSize = 13,
             TextWrapping = TextWrapping.Wrap,
             Foreground = ThemeManager.BrushFor("#5A5A4E")
@@ -2070,9 +2257,9 @@ public partial class MainWindow : Window
         ContextRingProgress.Data = geometry;
         if (ContextUsageText is not null) ContextUsageText.Text = $"{used:N0} tok";
         var summary = limit is > 0
-            ? $"{used:N0} / {limit.Value:N0} tok ({fraction:P0})"
-            : $"użyto {used:N0} tok · limit: domyślny Ollama (nieznany)";
-        ToolTip.SetTip(ContextRingHost, $"Kontekst rozmowy\n{summary}");
+            ? Loc.T("Chat.ContextSummaryKnown", used, limit.Value, fraction)
+            : Loc.T("Chat.ContextSummaryUnknown", used);
+        ToolTip.SetTip(ContextRingHost, Loc.T("Chat.ContextSummaryLine", summary));
     }
 
     private Geometry? TryGetGeometry(string key)
@@ -2102,10 +2289,10 @@ public partial class MainWindow : Window
         ToolsToggle.IsEnabled = supportsTools && hasFolder;
         ToolsLabel.Foreground = ThemeManager.BrushFor(supportsTools && hasFolder ? "#1B1B16" : "#B3B1A2");
         ToolTip.SetTip(ToolsToggle, !supportsTools
-            ? "Wybrany model nie zgłasza obsługi narzędzi, więc Tools jest wyłączony."
+            ? Loc.T("Options.ToolsUnsupported")
             : !hasFolder
-                ? "Najpierw wybierz folder (Otwórz folder), aby korzystać z narzędzi plikowych."
-                : "Narzędzia plikowe: odczyt, zapis, edycja i usuwanie w wybranym folderze.");
+                ? Loc.T("Options.NeedFolder")
+                : Loc.T("Options.FolderToolsReady"));
     }
 
     private void UpdateFolderUi()
@@ -2119,15 +2306,15 @@ public partial class MainWindow : Window
             if (hasPath)
             {
                 var valid = HasValidFolder(_activeChat);
-                FolderPathText.Text = valid ? folder : $"{folder} (brak folderu)";
+                FolderPathText.Text = valid ? folder : folder + Loc.T("Folder.MissingSuffix");
                 ToolTip.SetTip(FolderPathText, folder);
-                ToolTip.SetTip(FolderPathButton, valid ? $"Otwórz folder w Eksploratorze plików:\n{folder}" : "Folder nie istnieje na dysku");
+                ToolTip.SetTip(FolderPathButton, valid ? Loc.T("Folder.OpenExplorerWithPath", folder) : Loc.T("Folder.Missing"));
                 var isFull = string.Equals(_activeChat.FolderAccess, "full", StringComparison.OrdinalIgnoreCase);
                 AccessModeToggle.IsChecked = isFull;
                 AccessModeToggle.IsEnabled = valid;
                 AccessModeToggle.Classes.Set("danger", isFull);
                 AccessModeLabel.Classes.Set("danger", isFull);
-                AccessModeLabel.Text = isFull ? "Pełny dostęp" : "Ograniczony";
+                AccessModeLabel.Text = isFull ? Loc.T("Folder.Full") : Loc.T("Folder.Restricted");
                 RagToggle.IsChecked = _activeChat.RagEnabled;
                 RagToggle.IsEnabled = valid;
             }
@@ -2148,7 +2335,7 @@ public partial class MainWindow : Window
         var folder = _activeChat.FolderPath;
         if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
         {
-            await DialogService.ShowAsync(this, $"Folder nie istnieje na dysku:\n{folder}", "Otwórz folder");
+            await DialogService.ShowAsync(this, Loc.T("Folder.MissingWithPath", folder), Loc.T("Composer.OpenFolder"));
             return;
         }
         try
@@ -2157,7 +2344,7 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            await DialogService.ShowAsync(this, $"Nie udało się otworzyć folderu w Eksploratorze plików. {exception.Message}", "Otwórz folder");
+            await DialogService.ShowAsync(this, Loc.T("Folder.OpenFailed", exception.Message), Loc.T("Composer.OpenFolder"));
         }
     }
 
@@ -2167,7 +2354,7 @@ public partial class MainWindow : Window
         {
             var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
             {
-                Title = "Wybierz folder dla modelu",
+                Title = Loc.T("Folder.PickTitle"),
                 AllowMultiple = false
             });
             var path = folders.FirstOrDefault()?.TryGetLocalPath();
@@ -2175,10 +2362,10 @@ public partial class MainWindow : Window
 
             var choice = await DialogService.ChooseAsync(
                 this,
-                "Dostęp do folderu",
-                $"Folder: {path}\n\nPełny dostęp: model może czytać, tworzyć i edytować pliki bez pytania (usuwanie zawsze wymaga potwierdzenia).\nOgraniczony: odczyt bez pytania, ale każdy zapis, edycja, usunięcie oraz wysłanie kolejnego promptu z kolejki wymaga zgody.",
-                "Pełny dostęp",
-                "Ograniczony");
+                Loc.T("Folder.AccessDialogTitle"),
+                Loc.T("Folder.AccessDialogMessage", path),
+                Loc.T("Folder.Full"),
+                Loc.T("Folder.Restricted"));
             if (choice is null) return;
 
             _activeChat.FolderPath = Path.GetFullPath(path);
@@ -2191,7 +2378,7 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            await DialogService.ShowAsync(this, exception.Message, "Folder");
+            await DialogService.ShowAsync(this, exception.Message, Loc.T("Folder.Title"));
         }
     }
 
@@ -2253,7 +2440,7 @@ public partial class MainWindow : Window
             ? string.Empty
             : _attachments.Count == 1
                 ? _attachments[0].Name
-                : $"{_attachments.Count} załączniki: {string.Join(", ", _attachments.Select(file => file.Name))}";
+                : Loc.T("Attachments.Count", _attachments.Count, string.Join(", ", _attachments.Select(file => file.Name)));
         AttachmentLabel.IsVisible = _attachments.Count > 0;
     }
 
@@ -2295,13 +2482,13 @@ public partial class MainWindow : Window
             // Zwinięta kolejka: trzecia pływająca pigułka z licznikiem.
             var pill = new Button
             {
-                Content = $"Kolejka ({queue.Count})  ▸", FontSize = 11.5, FontWeight = FontWeight.SemiBold,
+                Content = Loc.T("Queue.Collapsed", queue.Count), FontSize = 11.5, FontWeight = FontWeight.SemiBold,
                 Foreground = ThemeManager.BrushFor("#1B1B16"), Background = ThemeManager.BrushFor("#F2F1EA"),
                 BorderBrush = ThemeManager.BrushFor("#DEDCCF"), BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(12), Padding = new Thickness(8, 3),
                 HorizontalAlignment = HorizontalAlignment.Right, Opacity = 0.94
             };
-            ToolTip.SetTip(pill, "Rozwiń kolejkę promptów");
+            ToolTip.SetTip(pill, Loc.T("Queue.Expand"));
             pill.Click += (_, _) => { _queueExpanded = true; UpdateQueueUi(); };
             QueuePanel.Children.Add(pill);
             UpdateMessagesBottomPadding();
@@ -2312,12 +2499,12 @@ public partial class MainWindow : Window
         var title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
         title.Children.Add(new TextBlock
         {
-            Text = $"Kolejka ({queue.Count})", FontSize = 12, FontWeight = FontWeight.Bold,
+            Text = Loc.T("Queue.Title", queue.Count), FontSize = 12, FontWeight = FontWeight.Bold,
             Foreground = ThemeManager.BrushFor("#5E8C2C"), VerticalAlignment = VerticalAlignment.Center
         });
         if (_queuePaused)
         {
-            var resume = new Button { Content = "Wyślij kolejkę", FontSize = 12, Padding = new Thickness(8, 3) };
+            var resume = new Button { Content = Loc.T("Queue.Send"), FontSize = 12, Padding = new Thickness(8, 3) };
             resume.Classes.Add("ghost");
             resume.Click += async (_, _) =>
             {
@@ -2328,9 +2515,9 @@ public partial class MainWindow : Window
             title.Children.Add(resume);
         }
         header.Children.Add(title);
-        var collapse = new Button { Content = "Zwiń ▴", FontSize = 11, Padding = new Thickness(8, 3) };
+        var collapse = new Button { Content = Loc.T("Queue.Collapse"), FontSize = 11, Padding = new Thickness(8, 3) };
         collapse.Classes.Add("composerAction");
-        ToolTip.SetTip(collapse, "Zwiń kolejkę do pigułki z licznikiem");
+        ToolTip.SetTip(collapse, Loc.T("Queue.CollapseTooltip"));
         collapse.Click += (_, _) => { _queueExpanded = false; UpdateQueueUi(); };
         Grid.SetColumn(collapse, 1);
         header.Children.Add(collapse);
@@ -2351,7 +2538,7 @@ public partial class MainWindow : Window
             {
                 textStack.Children.Add(new TextBlock
                 {
-                    Text = $"Załączniki ({item.Attachments.Count}): {string.Join(", ", item.Attachments.Select(file => file.Name))}",
+                    Text = Loc.T("Attachments.QueueLabel", item.Attachments.Count, string.Join(", ", item.Attachments.Select(file => file.Name))),
                     FontSize = 11, Foreground = ThemeManager.BrushFor("#7A7A6E"), TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1
                 });
             }
@@ -2362,10 +2549,10 @@ public partial class MainWindow : Window
                 Width = 13, Height = 13, Stretch = Stretch.Uniform, Stroke = ThemeManager.BrushFor("#5A5A4E"),
                 StrokeThickness = 1.6, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round, Data = TryGetGeometry("IconCapInsert")
             };
-            var edit = CreateQueueIconButton(editIcon, "Edytuj prompt w kolejce");
+            var edit = CreateQueueIconButton(editIcon, Loc.T("Queue.EditTooltip"));
             edit.Click += async (_, _) =>
             {
-                var edited = await DialogService.PromptAsync(this, "Edytuj prompt w kolejce", item.Text);
+                var edited = await DialogService.PromptAsync(this, Loc.T("Queue.EditTitle"), item.Text);
                 if (edited is null) return;
                 edited = edited.Trim();
                 if (edited.Length == 0 && item.Attachments.Count == 0) return;
@@ -2380,7 +2567,7 @@ public partial class MainWindow : Window
                 Width = 13, Height = 13, Stretch = Stretch.Uniform, Stroke = ThemeManager.BrushFor("#5A5A4E"),
                 StrokeThickness = 1.6, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round, Data = TryGetGeometry("IconClose")
             };
-            var remove = CreateQueueIconButton(deleteIcon, "Usuń z kolejki");
+            var remove = CreateQueueIconButton(deleteIcon, Loc.T("Queue.RemoveTooltip"));
             remove.Click += (_, _) =>
             {
                 if (itemIndex < queue.Count) queue.RemoveAt(itemIndex);
@@ -2407,8 +2594,8 @@ public partial class MainWindow : Window
         if (string.Equals(chat.FolderAccess, "restricted", StringComparison.OrdinalIgnoreCase) && HasValidFolder(chat))
         {
             var attachmentNote = queue[0].Attachments.Count > 0
-                ? $"\nZałączniki: {string.Join(", ", queue[0].Attachments.Select(file => file.Name))}" : string.Empty;
-            var proceed = await DialogService.ConfirmAsync(this, $"Wysłać kolejny prompt z kolejki?\n\n{queue[0].Text}{attachmentNote}", "Kolejka promptów");
+                ? Loc.T("Queue.AttachmentNote", string.Join(", ", queue[0].Attachments.Select(file => file.Name))) : string.Empty;
+            var proceed = await DialogService.ConfirmAsync(this, Loc.T("Queue.SendConfirm", queue[0].Text, attachmentNote), Loc.T("Queue.SendConfirmTitle"));
             if (!proceed)
             {
                 _queuePaused = true;
@@ -2465,7 +2652,7 @@ public partial class MainWindow : Window
             !Guid.TryParseExact(modelChoice.ProfileId, "N", out var modelProfileId) ||
             _settings.FindProfile(modelProfileId) is not { } modelProfile)
         {
-            WelcomeDescription.Text = "Nie ma dostępnego modelu. Sprawdź, czy Ollama działa i czy pobrano co najmniej jeden model.";
+            WelcomeDescription.Text = Loc.T("Welcome.NoModel");
             ModelPicker.FocusTrigger();
             return;
         }
@@ -2508,24 +2695,24 @@ public partial class MainWindow : Window
         ChatStats? responseStats = null;
         var responseCompleted = false;
         var token = generation.Token;
-        var visibleText = string.IsNullOrWhiteSpace(text) ? "Przeanalizuj załączone pliki." : text;
+        var visibleText = string.IsNullOrWhiteSpace(text) ? Loc.T("Attachments.ReadFilesPrompt") : text;
 
         try
         {
-            if (IsActiveChat(chat)) SetConnectionState(ConnectionState.Connecting, "Przygotowuję zapytanie…");
+            if (IsActiveChat(chat)) SetConnectionState(ConnectionState.Connecting, Loc.T("Connection.Preparing"));
 
             await RefreshSelectedModelCapabilitiesAsync(token);
             token.ThrowIfCancellationRequested();
             _capabilitiesByModel.TryGetValue(modelKey, out var selectedCapabilities);
             if (thinkingEnabled && (_unsupportedThinkingModels.Contains(modelKey) || selectedCapabilities?.Contains("thinking") != true))
             {
-                await DialogService.ShowAsync(this, $"Model „{model}” nie zgłasza obsługi Thinking. Wyłącz tę opcję albo wybierz model z aktywną ikoną Thinking.", "Thinking niedostępne");
+                await DialogService.ShowAsync(this, Loc.T("ThinkingUnavailable.Message", model), Loc.T("ThinkingUnavailable.Title"));
                 return;
             }
 
             if (webSearchEnabled && selectedCapabilities?.Contains("tools") != true)
             {
-                await DialogService.ShowAsync(this, $"Model „{model}” nie zgłasza obsługi narzędzi. Web Search wymaga modelu z aktywną ikoną Tools.", "Web Search niedostępny");
+                await DialogService.ShowAsync(this, Loc.T("WebSearchUnavailable.Message", model), Loc.T("WebSearchUnavailable.Title"));
                 return;
             }
 
@@ -2534,8 +2721,8 @@ public partial class MainWindow : Window
             {
                 if (selectedCapabilities?.Contains("vision") != true)
                 {
-                    await DialogService.ShowAsync(this, $"Model „{model}” nie zgłasza obsługi Vision. Wybierz model z aktywną ikoną Vision, aby wysłać obraz.", "Model nie obsługuje obrazów");
-                    if (IsActiveChat(chat)) SetConnectionState(ConnectionState.Connected, "Model nie obsługuje obrazów.");
+                    await DialogService.ShowAsync(this, Loc.T("VisionUnavailable.Message", model), Loc.T("VisionUnavailable.Title"));
+                    if (IsActiveChat(chat)) SetConnectionState(ConnectionState.Connected, Loc.T("VisionUnavailable.Title"));
                     return;
                 }
             }
@@ -2543,7 +2730,7 @@ public partial class MainWindow : Window
             var folderToolsAvailable = HasValidFolder(chat) && _activeChat.ToolsEnabled;
             if (_activeChat.ToolsEnabled && selectedCapabilities?.Contains("tools") != true)
             {
-                await DialogService.ShowAsync(this, $"Model „{model}” nie zgłasza obsługi narzędzi. Wyłącz opcję Tools albo wybierz model z aktywną ikoną Tools.", "Tools niedostępne");
+                await DialogService.ShowAsync(this, Loc.T("ToolsUnavailable.Message", model), Loc.T("ToolsUnavailable.Title"));
                 return;
             }
 
@@ -2573,14 +2760,14 @@ public partial class MainWindow : Window
                         var fileContent = await ExtractPdfTextAsync(attachment.Path, token);
                         if (string.IsNullOrWhiteSpace(fileContent))
                         {
-                            throw new InvalidOperationException($"Nie udało się odczytać tekstu z pliku „{attachment.Name}”. Dokument może być pusty albo jego skan ma zbyt niską jakość.");
+                            throw new InvalidOperationException(Loc.T("Attachments.ReadFailed", attachment.Name));
                         }
-                        prompt += $"\n\n--- Tekst z PDF: {attachment.Name} ---\n{fileContent}\n--- Koniec PDF ---";
+                        prompt += "\n\n" + Loc.T("Attachments.PdfMarker", attachment.Name) + "\n" + fileContent + "\n" + Loc.T("Attachments.PdfEnd");
                     }
                     else
                     {
                         var fileContent = await File.ReadAllTextAsync(attachment.Path, token);
-                        prompt += $"\n\n--- Załącznik: {attachment.Name} ---\n{fileContent}\n--- Koniec załącznika ---";
+                        prompt += "\n\n" + Loc.T("Attachments.TextMarker", attachment.Name) + "\n" + fileContent + "\n" + Loc.T("Attachments.TextEnd");
                     }
                 }
             }
@@ -2593,7 +2780,7 @@ public partial class MainWindow : Window
                 ? resendMessage.DisplayContent ?? visibleText
                 : attachments.Length == 0
                     ? visibleText
-                    : $"{visibleText}\n\nZałączniki: {string.Join(", ", attachments.Select(attachment => attachment.Name))}";
+                    : visibleText + "\n\n" + Loc.T("Attachments.SummaryPrefix", string.Join(", ", attachments.Select(attachment => attachment.Name)));
             var userMessage = resendMessage is null
                 ? new ChatMessage("user", prompt, images, displayText, DateTimeOffset.Now)
                 : resendMessage with { Content = prompt, Images = images.Count > 0 ? images : null, DisplayContent = displayText, CreatedAt = DateTimeOffset.Now };
@@ -2605,7 +2792,7 @@ public partial class MainWindow : Window
             if (!privateMode) await SaveChatsAsync();
 
             responseMessageIndex = chat.Messages.Count;
-            var initialUpdate = new ChatStreamUpdate(string.Empty, string.Empty, ChatStreamPhase.Waiting, "Oczekiwanie na model…");
+            var initialUpdate = new ChatStreamUpdate(string.Empty, string.Empty, ChatStreamPhase.Waiting, Loc.T("Connection.Waiting"));
             _streamingResponses[chat.Id] = initialUpdate;
             chat.Messages.Add(new ChatMessage("assistant", string.Empty));
             streamTimer.Start();
@@ -2618,13 +2805,13 @@ public partial class MainWindow : Window
                 RefreshAttachmentLabel();
                 if (!privateMode) ChatHistoryList.SelectedItem = chat;
                 await Dispatcher.UIThread.InvokeAsync(() => MessagesScroll.ScrollToEnd(), DispatcherPriority.Background);
-                SetConnectionState(ConnectionState.Connecting, "Oczekiwanie na odpowiedź modelu…");
+                SetConnectionState(ConnectionState.Connecting, Loc.T("Connection.WaitingModel"));
             }
 
             var extraContext = string.Empty;
             if (chat.RagEnabled && hasValidFolder && !string.IsNullOrWhiteSpace(visibleText))
             {
-                if (IsActiveChat(chat)) SetConnectionState(ConnectionState.Connecting, "Przeszukuję dokumenty (RAG)…");
+                if (IsActiveChat(chat)) SetConnectionState(ConnectionState.Connecting, Loc.T("Connection.SearchingRag"));
                 var embeddingChoice = _availableModels.FirstOrDefault(choice =>
                     string.Equals(choice.ProfileId, modelProfile.Id.ToString("N"), StringComparison.OrdinalIgnoreCase) &&
                     _capabilitiesByModel.TryGetValue(choice.Key, out var embeddingCapabilities) &&
@@ -2653,14 +2840,14 @@ public partial class MainWindow : Window
                     if (string.IsNullOrWhiteSpace(summary))
                     {
                         var raw = string.Join("\n\n", chat.Messages.Take(olderCount).Select(message =>
-                            $"{(message.Role == "user" ? UserDisplayName : "Asystent")}: {message.Content}"));
+                            $"{(message.Role == "user" ? UserDisplayName : Loc.T("Message.Assistant"))}: {message.Content}"));
                         if (raw.Length > 12000) raw = raw[^12000..];
                         try
                         {
                             summary = (await client.ChatAsync(
                                 endpoint,
                                 model,
-                                [new ChatMessage("user", "Streść poniższą rozmowę zwięźle po polsku, zachowując kluczowe fakty, ustalenia i kontekst:\n\n" + raw)],
+                                [new ChatMessage("user", Loc.T("Message.SummaryPrompt", raw))],
                                 false, false, false, null, null, token,
                                 options: _settings.BuildOllamaOptions(modelProfile.Id, model))).Trim();
                         }
@@ -2669,7 +2856,7 @@ public partial class MainWindow : Window
                     }
                     chat.ContextSummary = string.IsNullOrWhiteSpace(summary) ? null : summary;
                     chat.SummarizedMessageCount = olderCount;
-                    if (!string.IsNullOrWhiteSpace(summary)) summaryContext = "Streszczenie wcześniejszej rozmowy:\n" + summary;
+                    if (!string.IsNullOrWhiteSpace(summary)) summaryContext = Loc.T("Message.ContextSummary", summary);
                     requestMessages = requestMessages.Skip(olderCount).ToArray();
                 }
             }
@@ -2726,17 +2913,17 @@ public partial class MainWindow : Window
                 var partial = _streamingResponses.GetValueOrDefault(chat.Id)?.MessageText;
                 _streamingResponses.Remove(chat.Id);
                 chat.Messages[responseMessageIndex] = new ChatMessage("assistant", string.IsNullOrWhiteSpace(partial)
-                    ? "Generowanie zostało zatrzymane." : partial + "\n\n[Generowanie zostało zatrzymane.]", null, null, DateTimeOffset.Now);
+                    ? Loc.T("Message.GeneratingStopped") : partial + Loc.T("Message.GenerationInterrupted"), null, null, DateTimeOffset.Now);
                 if (IsActiveChat(chat)) RenderChatMessages(chat);
                 if (!privateMode) await SaveChatsAsync();
             }
-            if (IsActiveChat(chat)) SetConnectionState(ConnectionState.Connected, "Generowanie przerwane przez użytkownika.");
+            if (IsActiveChat(chat)) SetConnectionState(ConnectionState.Connected, Loc.T("Connection.StoppedByUser"));
         }
         catch (Exception exception)
         {
             var error = responseMessageIndex >= 0
-                ? $"Nie udało się uzyskać odpowiedzi. {exception.Message}"
-                : $"Nie udało się przygotować załączników. {exception.Message}";
+                ? Loc.T("Message.ResponseFailed", exception.Message)
+                : Loc.T("Message.PrepareFailed", exception.Message);
             if (responseMessageIndex >= 0)
             {
                 var partial = _streamingResponses.GetValueOrDefault(chat.Id)?.MessageText
@@ -2802,26 +2989,26 @@ public partial class MainWindow : Window
     {
         if (chat.Messages.Count == 0)
         {
-            await DialogService.ShowAsync(this, "Brak wiadomości do eksportu.", "Eksport rozmowy");
+            await DialogService.ShowAsync(this, Loc.T("History.NoMessagesExport"), Loc.T("History.ExportChatTitle"));
             return;
         }
 
         var format = await DialogService.ChooseAsync(
             this,
-            "Eksport rozmowy",
-            $"Rozmowa: {chat.Title}\n\nWybierz format pliku:\n• PDF — wyrenderowany dokument\n• Markdown — źródło tekstowe .md",
+            Loc.T("History.ExportChatTitle"),
+            Loc.T("History.ExportChatDescription", chat.Title),
             "PDF",
             "Markdown");
         if (format is null) return;
         var isPdf = format == "primary";
         var extension = isPdf ? "pdf" : "md";
         var safeName = string.Join("_", chat.Title.Split(Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries)).Trim();
-        if (string.IsNullOrWhiteSpace(safeName)) safeName = "rozmowa";
+        if (string.IsNullOrWhiteSpace(safeName)) safeName = Loc.T("History.FallbackFileName");
         try
         {
             var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
-                Title = "Eksportuj rozmowę",
+                Title = Loc.T("History.ExportChatDialogTitle"),
                 SuggestedFileName = $"{safeName}.{extension}",
                 DefaultExtension = extension,
                 FileTypeChoices = [isPdf
@@ -2833,11 +3020,11 @@ public partial class MainWindow : Window
             var markdown = BuildConversationMarkdown(chat);
             if (isPdf) PdfExportService.ExportMarkdownToPdf(markdown, path);
             else await File.WriteAllTextAsync(path, markdown);
-            await DialogService.ShowAsync(this, $"Zapisano rozmowę do pliku:\n{path}", "Eksport rozmowy");
+            await DialogService.ShowAsync(this, Loc.T("History.ExportChatSaved", path), Loc.T("History.ExportChatTitle"));
         }
         catch (Exception exception)
         {
-            await DialogService.ShowAsync(this, $"Nie udało się wyeksportować rozmowy: {exception.Message}", "Eksport rozmowy");
+            await DialogService.ShowAsync(this, Loc.T("History.ExportChatFailed", exception.Message), Loc.T("History.ExportChatTitle"));
         }
     }
 
@@ -2866,7 +3053,7 @@ public partial class MainWindow : Window
         var chat = _activeChat;
         if (userIndex < 0 || userIndex >= chat.Messages.Count || chat.Messages[userIndex].Role != "user") return;
         var user = chat.Messages[userIndex];
-        var edited = await DialogService.PromptAsync(this, "Edytuj wiadomość i wyślij ponownie", user.DisplayContent ?? user.Content, multiline: true);
+        var edited = await DialogService.PromptAsync(this, Loc.T("Message.EditPrompt"), user.DisplayContent ?? user.Content, multiline: true);
         if (edited is null || string.IsNullOrWhiteSpace(edited)) return;
         var content = user.Content;
         var contentMarker = content.IndexOf("\n\n--- ", StringComparison.Ordinal);
@@ -2907,7 +3094,7 @@ public partial class MainWindow : Window
             summaryText.FontSize = 12;
             var summaryExpander = new Expander
             {
-                Header = $"Wcześniejsza historia została streszczona ({chat.SummarizedMessageCount} wiadomości)",
+                Header = Loc.T("History.SummaryHeader", chat.SummarizedMessageCount),
                 Content = summaryText, FontSize = 12, Margin = new Thickness(0, 0, 0, 12),
                 Foreground = ThemeManager.BrushFor("#7A7A6E")
             };
@@ -2943,7 +3130,7 @@ public partial class MainWindow : Window
         SendButton.IsEnabled = true;
         SendIcon.IsVisible = !isBusy;
         StopIcon.IsVisible = isBusy;
-        ToolTip.SetTip(SendButton, isBusy ? "Zatrzymaj generowanie" : "Wyślij wiadomość");
+        ToolTip.SetTip(SendButton, isBusy ? Loc.T("Composer.Stop") : Loc.T("Composer.Send"));
         ModelPicker.IsEnabled = !isBusy && !_isLoadingModels;
         NewChatButton.IsEnabled = true;
     }
@@ -2993,7 +3180,7 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            await DialogService.ShowAsync(this, $"Nie udało się wczytać historii rozmów. {exception.Message}", "Historia rozmów");
+            await DialogService.ShowAsync(this, Loc.T("History.LoadFailed", exception.Message), Loc.T("Settings.Category.History"));
         }
     }
 
@@ -3011,7 +3198,7 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            await DialogService.ShowAsync(this, $"Nie udało się zapisać historii rozmów. {exception.Message}", "Historia rozmów");
+            await DialogService.ShowAsync(this, Loc.T("History.SaveFailed", exception.Message), Loc.T("Settings.Category.History"));
         }
         finally
         {
@@ -3045,7 +3232,7 @@ public partial class MainWindow : Window
     private static string CreateFallbackTitle(string prompt, IReadOnlyList<SelectedAttachment> attachments)
     {
         var source = string.IsNullOrWhiteSpace(prompt) && attachments.Count > 0
-            ? $"Analiza {string.Join(" ", attachments.Select(file => Path.GetFileNameWithoutExtension(file.Name)))}"
+            ? Loc.T("History.FallbackTitleAnalysis", string.Join(" ", attachments.Select(file => Path.GetFileNameWithoutExtension(file.Name))))
             : prompt;
         var title = Regex.Replace(source, @"\s+", " ").Trim().Trim('.', '?', '!');
         return title.Length <= 42 ? title : title[..42].TrimEnd() + "…";
@@ -3087,11 +3274,11 @@ public partial class MainWindow : Window
     private void OpenChatHistoryMenu(ChatSession chat, Control anchor)
     {
         var menu = new ContextMenu();
-        var export = new MenuItem { Header = "Eksportuj rozmowę… (MD/PDF)" };
+        var export = new MenuItem { Header = Loc.T("History.ExportMenu") };
         export.Click += async (_, _) => await ExportChatAsync(chat);
-        var rename = new MenuItem { Header = "Zmień nazwę…" };
+        var rename = new MenuItem { Header = Loc.T("History.RenameMenu") };
         rename.Click += (_, _) => RenameChat(chat);
-        var delete = new MenuItem { Header = "Usuń rozmowę" };
+        var delete = new MenuItem { Header = Loc.T("History.DeleteMenu") };
         delete.Click += async (_, _) => await DeleteChatAsync(chat);
         menu.Items.Add(export);
         menu.Items.Add(rename);
@@ -3120,7 +3307,7 @@ public partial class MainWindow : Window
 
     private async void RenameChat(ChatSession chat)
     {
-        var name = await DialogService.PromptAsync(this, "Zmień nazwę rozmowy", chat.Title);
+        var name = await DialogService.PromptAsync(this, Loc.T("History.RenamePrompt"), chat.Title);
         if (string.IsNullOrWhiteSpace(name)) return;
         chat.Title = Regex.Replace(name, @"\s+", " ").Trim();
         chat.IsManuallyNamed = true;
@@ -3130,7 +3317,7 @@ public partial class MainWindow : Window
 
     private async Task DeleteChatAsync(ChatSession chat)
     {
-        if (!await DialogService.ConfirmAsync(this, $"Usunąć rozmowę „{chat.Title}”?", "Usuń rozmowę"))
+        if (!await DialogService.ConfirmAsync(this, Loc.T("History.DeleteConfirm", chat.Title), Loc.T("History.DeleteTitle")))
         {
             return;
         }
@@ -3157,11 +3344,11 @@ public partial class MainWindow : Window
         _conversation.AddRange(chat.Messages);
         var status = update.Phase switch
         {
-            ChatStreamPhase.Thinking => "Model myśli…",
-            ChatStreamPhase.Answering => "Model pisze…",
-            ChatStreamPhase.Searching => "Wyszukiwanie w sieci…",
-            ChatStreamPhase.AnalyzingResults => "Analiza wyników…",
-            _ => "Oczekiwanie na model…"
+            ChatStreamPhase.Thinking => Loc.T("Connection.Thinking"),
+            ChatStreamPhase.Answering => Loc.T("Connection.Answering"),
+            ChatStreamPhase.Searching => Loc.T("Connection.SearchingWeb"),
+            ChatStreamPhase.AnalyzingResults => Loc.T("Connection.Analyzing"),
+            _ => Loc.T("Connection.Waiting")
         };
         SetConnectionState(ConnectionState.Connecting, status);
         if (followEnd) _ = Dispatcher.UIThread.InvokeAsync(() => MessagesScroll.ScrollToEnd(), DispatcherPriority.Background);
@@ -3203,7 +3390,7 @@ public partial class MainWindow : Window
             _thinking.FontSize = 12;
             _thinkingSection = new Expander
             {
-                Header = "Myślenie modelu", Content = _thinking, IsVisible = false,
+                Header = Loc.T("Message.ThinkingHeader"), Content = _thinking, IsVisible = false,
                 Foreground = ThemeManager.BrushFor("#8E8E82"), FontSize = 12, Margin = new Thickness(0, 0, 0, 10)
             };
             _answer = CreateSelectableText(string.Empty, privateMode);
@@ -3319,21 +3506,21 @@ public partial class MainWindow : Window
             HorizontalAlignment = isUser ? HorizontalAlignment.Right : HorizontalAlignment.Left,
             Margin = new Thickness(isUser ? 44 : 0, 0, isUser ? 0 : 44, 18)
         };
-        var copyItem = new MenuItem { Header = "Kopiuj wiadomość" };
+        var copyItem = new MenuItem { Header = Loc.T("Message.Copy") };
         copyItem.Click += async (_, _) => await SetClipboardAsync(card.Tag as string ?? string.Empty);
         var menu = new ContextMenu { Items = { copyItem } };
         if (chat is not null && messageIndex >= 0)
         {
             if (isUser)
             {
-                var editItem = new MenuItem { Header = "Edytuj i wyślij ponownie…" };
+                var editItem = new MenuItem { Header = Loc.T("Message.Edit") };
                 var index = messageIndex;
                 editItem.Click += async (_, _) => await EditAndResendAsync(index);
                 menu.Items.Add(editItem);
             }
             else if (messageIndex == chat.Messages.Count - 1)
             {
-                var regenerateItem = new MenuItem { Header = "Regeneruj odpowiedź" };
+                var regenerateItem = new MenuItem { Header = Loc.T("Message.Regenerate") };
                 var index = messageIndex;
                 regenerateItem.Click += async (_, _) => await RegenerateResponseAsync(index);
                 menu.Items.Add(regenerateItem);
@@ -3355,7 +3542,7 @@ public partial class MainWindow : Window
             parts.Add(local.Date == DateTimeOffset.Now.Date
                 ? local.ToString("HH:mm")
                 : local.Date == DateTimeOffset.Now.Date.AddDays(-1)
-                    ? $"wczoraj {local:HH:mm}"
+                    ? Loc.T("Message.Yesterday", local.ToString("HH:mm"))
                     : $"{local:dd.MM} {local:HH:mm}");
         }
         if (showStats && stats is { } messageStats)
@@ -3373,14 +3560,14 @@ public partial class MainWindow : Window
         if (stats is not null && _settings.ShowMessageStatsTooltip)
         {
             var tip = new List<string>();
-            if (stats.PromptTokens is { } promptTokens) tip.Add($"tokeny promptu: {promptTokens}");
-            if (stats.ResponseTokens is { } responseTokens) tip.Add($"tokeny odpowiedzi: {responseTokens}");
-            if (stats.TokensPerSecond is { } tokensPerSecond) tip.Add($"prędkość: {tokensPerSecond:0.0} tok/s");
-            if (stats.LoadSeconds is { } load) tip.Add($"ładowanie modelu: {load:0.00} s");
-            if (stats.PromptSeconds is { } prompt) tip.Add($"analiza promptu: {prompt:0.00} s");
-            if (stats.EvalSeconds is { } eval) tip.Add($"generowanie: {eval:0.00} s");
-            if (stats.TotalSeconds is { } total) tip.Add($"łącznie: {total:0.00} s");
-            if (!string.IsNullOrWhiteSpace(stats.DoneReason)) tip.Add($"powód zakończenia: {stats.DoneReason}");
+            if (stats.PromptTokens is { } promptTokens) tip.Add(Loc.T("Message.StatPromptTokens", promptTokens));
+            if (stats.ResponseTokens is { } responseTokens) tip.Add(Loc.T("Message.StatResponseTokens", responseTokens));
+            if (stats.TokensPerSecond is { } tokensPerSecond) tip.Add(Loc.T("Message.StatSpeed", tokensPerSecond.ToString("0.0", CultureInfo.InvariantCulture)));
+            if (stats.LoadSeconds is { } load) tip.Add(Loc.T("Message.StatLoad", load.ToString("0.00", CultureInfo.InvariantCulture)));
+            if (stats.PromptSeconds is { } prompt) tip.Add(Loc.T("Message.StatPromptTime", prompt.ToString("0.00", CultureInfo.InvariantCulture)));
+            if (stats.EvalSeconds is { } eval) tip.Add(Loc.T("Message.StatEval", eval.ToString("0.00", CultureInfo.InvariantCulture)));
+            if (stats.TotalSeconds is { } total) tip.Add(Loc.T("Message.StatTotal", total.ToString("0.00", CultureInfo.InvariantCulture)));
+            if (!string.IsNullOrWhiteSpace(stats.DoneReason)) tip.Add(Loc.T("Message.StatDoneReason", stats.DoneReason));
             ToolTip.SetTip(text, string.Join(Environment.NewLine, tip));
         }
         return text;
@@ -3417,7 +3604,7 @@ public partial class MainWindow : Window
             var match = Regex.Match(prompt, @"([A-Za-z0-9_\-]+\.(?:cs|txt|md|json|xml|html|css|js|ts|py|sql|yaml|yml|xaml|sh))");
             if (match.Success) return match.Groups[1].Value;
         }
-        return index == 0 ? $"plik.{extension}" : $"plik{index + 1}.{extension}";
+        return index == 0 ? Loc.T("Message.FilePrefix") + "." + extension : Loc.T("Message.FilePrefix") + (index + 1) + "." + extension;
     }
 
     private static string ExtensionForLanguage(string language) => language.Trim().ToLowerInvariant() switch
@@ -3437,7 +3624,7 @@ public partial class MainWindow : Window
     private Border CreateCodeBlock(string language, string code, bool collapsedAsFile = false, string? fileName = null)
     {
         var extension = ExtensionForLanguage(language);
-        var suggestedName = string.IsNullOrWhiteSpace(fileName) ? $"plik.{extension}" : fileName;
+        var suggestedName = string.IsNullOrWhiteSpace(fileName) ? Loc.T("Message.FilePrefix") + "." + extension : fileName;
         var editor = CreateCodeEditor(code);
         var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto") };
         var header = new Grid
@@ -3446,12 +3633,12 @@ public partial class MainWindow : Window
             Background = ThemeManager.BrushFor("#32322A"), Margin = new Thickness(0), MinHeight = 36
         };
 
-        var copy = CreateCodeActionButton("Kopiuj", "IconCopy", code);
+        var copy = CreateCodeActionButton(Loc.T("Message.CodeCopy"), "IconCopy", code);
         copy.Click += CopyText_Click;
         Grid.SetColumn(copy, 1);
         header.Children.Add(copy);
 
-        var download = CreateCodeActionButton("Pobierz", "IconDownload");
+        var download = CreateCodeActionButton(Loc.T("Message.CodeDownload"), "IconDownload");
         download.Click += async (_, _) => await DownloadCodeAsync(code, language, suggestedName);
         Grid.SetColumn(download, 2);
         header.Children.Add(download);
@@ -3465,7 +3652,7 @@ public partial class MainWindow : Window
                 Background = Brushes.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(10, 6),
                 Foreground = ThemeManager.BrushFor("#D8D6C8"), FontSize = 12
             };
-            ToolTip.SetTip(toggle, "Pokaż/ukryj kod pliku");
+            ToolTip.SetTip(toggle, Loc.T("Message.CodeToggleTooltip"));
             toggle.Click += (_, _) =>
             {
                 editor.IsVisible = !editor.IsVisible;
@@ -3479,7 +3666,7 @@ public partial class MainWindow : Window
             return new Border { Child = layout, CornerRadius = new CornerRadius(8), ClipToBounds = true, Margin = new Thickness(0, 8, 0, 12), HorizontalAlignment = HorizontalAlignment.Stretch };
         }
 
-        header.Children.Insert(0, new TextBlock { Text = string.IsNullOrWhiteSpace(language) ? "kod" : language, Foreground = ThemeManager.BrushFor("#D8D6C8"), FontSize = 11, Margin = new Thickness(12, 0), VerticalAlignment = VerticalAlignment.Center });
+        header.Children.Insert(0, new TextBlock { Text = string.IsNullOrWhiteSpace(language) ? Loc.T("Message.CodeDefaultLanguage") : language, Foreground = ThemeManager.BrushFor("#D8D6C8"), FontSize = 11, Margin = new Thickness(12, 0), VerticalAlignment = VerticalAlignment.Center });
         layout.Children.Add(header);
         Grid.SetRow(editor, 1);
         layout.Children.Add(editor);
@@ -3536,7 +3723,7 @@ public partial class MainWindow : Window
     private async Task SetClipboardAsync(string text)
     {
         try { if (Clipboard is { } clipboard) await clipboard.SetTextAsync(text); }
-        catch (Exception exception) { await DialogService.ShowAsync(this, exception.Message, "Schowek"); }
+        catch (Exception exception) { await DialogService.ShowAsync(this, exception.Message, Loc.T("Dialog.Clipboard")); }
     }
 
     private async Task DownloadCodeAsync(string code, string language, string? suggestedName = null)
@@ -3546,8 +3733,8 @@ public partial class MainWindow : Window
         {
             var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
-                Title = "Zapisz kod", SuggestedFileName = suggestedName ?? $"plik.{extension}", DefaultExtension = extension,
-                FileTypeChoices = [new FilePickerFileType($"Plik .{extension}") { Patterns = ["*." + extension] }, FilePickerFileTypes.All]
+                Title = Loc.T("Dialog.SaveCode"), SuggestedFileName = suggestedName ?? Loc.T("Message.FilePrefix") + "." + extension, DefaultExtension = extension,
+                FileTypeChoices = [new FilePickerFileType(Loc.T("Dialog.FileType", extension)) { Patterns = ["*." + extension] }, FilePickerFileTypes.All]
             });
             if (file is null) return;
             await using var stream = await file.OpenWriteAsync();
@@ -3555,7 +3742,7 @@ public partial class MainWindow : Window
             await using var writer = new StreamWriter(stream);
             await writer.WriteAsync(code);
         }
-        catch (Exception exception) { await DialogService.ShowAsync(this, exception.Message, "Zapis kodu"); }
+        catch (Exception exception) { await DialogService.ShowAsync(this, exception.Message, Loc.T("Dialog.SaveCodeTitle")); }
     }
 }
 
@@ -3576,7 +3763,7 @@ internal sealed record QueuedPrompt(string Text, List<SelectedAttachment> Attach
 internal sealed class ChatSession
 {
     public Guid Id { get; set; } = Guid.NewGuid();
-    public string Title { get; set; } = "Nowa rozmowa";
+    public string Title { get; set; } = Loc.T("Chat.NewTitle");
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.Now;
     public bool IsManuallyNamed { get; set; }
     public List<ChatMessage> Messages { get; set; } = [];
@@ -3594,7 +3781,7 @@ internal sealed class ChatSession
     {
         get
         {
-            var text = Messages.LastOrDefault()?.DisplayContent ?? Messages.LastOrDefault()?.Content ?? "Nowa rozmowa";
+            var text = Messages.LastOrDefault()?.DisplayContent ?? Messages.LastOrDefault()?.Content ?? Loc.T("Chat.NewTitle");
             return Regex.Replace(text[..Math.Min(text.Length, 240)], @"\s+", " ").Trim();
         }
     }

@@ -363,6 +363,44 @@
       <Setter Property="Background" Value="{DynamicResource C_DEDCCF}" />
     </Style>
 
+    <Style Selector="Button.aboutLink">
+      <Setter Property="Height" Value="32" />
+      <Setter Property="Padding" Value="9,0" />
+      <Setter Property="Background" Value="{DynamicResource C_FAFAF5}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource C_E4E2D8}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Foreground" Value="{DynamicResource C_3A3A33}" />
+      <Setter Property="FontSize" Value="11.5" />
+    </Style>
+    <Style Selector="Button.aboutLink:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource C_EDF3E2}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource C_A6D065}" />
+    </Style>
+    <Style Selector="Button.aboutLink:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource C_E6F0D3}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource C_7CB342}" />
+    </Style>
+    <Style Selector="Button.aboutLink:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BorderBrush" Value="{DynamicResource C_7CB342}" />
+      <Setter Property="BorderThickness" Value="2" />
+    </Style>
+
+    <Style Selector="Border.aboutLink">
+      <Setter Property="Height" Value="32" />
+      <Setter Property="Padding" Value="9,0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{DynamicResource C_EDEBE0}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="6" />
+    </Style>
+    <Style Selector="Border.aboutLink.soon">
+      <Setter Property="Opacity" Value="0.72" />
+    </Style>
+
     <Style Selector="Button.iconBtn">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />

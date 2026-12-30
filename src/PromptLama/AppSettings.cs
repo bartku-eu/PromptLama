@@ -24,6 +24,9 @@ internal sealed class AppSettings
     /// <summary>Wybrany motyw aplikacji lub wariant śledzący wygląd systemu.</summary>
     public string Theme { get; set; } = ThemeManager.RetroLight;
 
+    /// <summary>Kod języka interfejsu (np. "pl", "en"); puste = domyślny polski.</summary>
+    public string Language { get; set; } = "pl";
+
     public bool ShowMessageTime { get; set; } = true;
     public bool ShowMessageStats { get; set; } = true;
     public bool ShowMessageStatsTooltip { get; set; }
@@ -46,7 +49,7 @@ internal sealed class AppSettings
             var profile = new OllamaProfile
             {
                 Id = Guid.NewGuid(),
-                Name = UseDefaultServer ? "Lokalny (domyślny)" : "Własny",
+                Name = UseDefaultServer ? Loc.T("Profile.DefaultLocal") : Loc.T("Profile.DefaultCustom"),
                 UseDefaultServer = UseDefaultServer,
                 Scheme = NormalizedScheme,
                 Host = NormalizedHost,
@@ -129,6 +132,7 @@ internal sealed class AppSettings
         Port = Port,
         Nickname = Nickname,
         Theme = Theme,
+        Language = Language,
         ShowMessageTime = ShowMessageTime,
         ShowMessageStats = ShowMessageStats,
         ShowMessageStatsTooltip = ShowMessageStatsTooltip,
@@ -160,7 +164,7 @@ internal sealed class OllamaProfile
     public string DefaultModel { get; set; } = string.Empty;
     public List<string> FavoriteModels { get; set; } = [];
 
-    public override string ToString() => IsCloud ? $"{Name} (chmura)" : UseDefaultServer ? $"{Name} (domyślny)" : Name;
+    public override string ToString() => IsCloud ? Name + Loc.T("Profile.DisplayCloudSuffix") : UseDefaultServer ? Name + Loc.T("Profile.DisplayDefaultSuffix") : Name;
 
     public OllamaProfile Clone() => new()
     {
@@ -228,6 +232,7 @@ internal static class SettingsStore
             settings.Host = settings.NormalizedHost;
             settings.Port = settings.NormalizedPort;
             settings.Nickname = settings.NormalizedNickname;
+            if (string.IsNullOrWhiteSpace(settings.Language)) settings.Language = "pl";
             // Migracja starszych wersji: profil chmurowy nie miał jawnego typu.
             foreach (var profile in settings.Profiles)
             {

@@ -1,5 +1,5 @@
 ﻿<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:local="using:PromptLama" xmlns:chrome="using:Avalonia.Controls.Chrome" x:Class="PromptLama.MainWindow"
+        xmlns:local="using:PromptLama" xmlns:loc="using:PromptLama" xmlns:chrome="using:Avalonia.Controls.Chrome" x:Class="PromptLama.MainWindow"
         Title="PromptLama" Icon="/PromptLama.ico" Width="1440" Height="920" MinWidth="900" MinHeight="600"
         Background="{DynamicResource C_FAFAF5}" FontFamily="{DynamicResource RetroFont}" FontSize="14"
         WindowStartupLocation="CenterScreen" WindowDecorations="BorderOnly"
@@ -12,6 +12,11 @@
     <StreamGeometry x:Key="IconPlug">M4.5,1.5 L4.5,5.5 M11.5,1.5 L11.5,5.5 M2.5,5.5 L13.5,5.5 L13.5,8 A5.5,5.5 0 0 1 2.5,8 Z M8,13.5 L8,15.5</StreamGeometry>
     <StreamGeometry x:Key="IconChat">M21,11.5 C21,16.2 16.7,20 11.5,20 C9.9,20 8.4,19.6 7.1,18.9 L3,20 L4.3,16.3 C3.5,14.8 3,13.2 3,11.5 C3,6.8 7.3,3 12.5,3 C17.7,3 21,6.8 21,11.5 Z</StreamGeometry>
     <StreamGeometry x:Key="IconLock">M18,8h-1V6c0,-2.76 -2.24,-5 -5,-5S7,3.24 7,6v2H6c-1.1,0 -2,0.9 -2,2v10c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2V10c0,-1.1 -0.9,-2 -2,-2zM12,17c-1.1,0 -2,-0.9 -2,-2s0.9,-2 2,-2 2,0.9 2,2 -0.9,2 -2,2zM15.1,8H8.9V6c0,-1.71 1.39,-3.1 3.1,-3.1 1.71,0 3.1,1.39 3.1,3.1v2z</StreamGeometry>
+    <StreamGeometry x:Key="IconGlobe">M21,12 A9,9 0 1 1 3,12 A9,9 0 1 1 21,12 M3.2,12 L20.8,12 M12,3 C14.4,5.5 15.6,8.5 15.6,12 C15.6,15.5 14.4,18.5 12,21 C9.6,18.5 8.4,15.5 8.4,12 C8.4,8.5 9.6,5.5 12,3 Z</StreamGeometry>
+    <StreamGeometry x:Key="IconGitHub">M12,0.5 A12,12 0 0 0 8.2,23.9 C8.8,24 9,23.6 9,23.3 L9,21.1 C5.7,21.8 5,19.5 5,19.5 C4.4,18.1 3.6,17.7 3.6,17.7 C2.5,17 3.7,17 3.7,17 C4.9,17.1 5.5,18.2 5.5,18.2 C6.6,20 8.3,19.5 9,19.2 C9.1,18.4 9.4,17.9 9.8,17.6 C7.1,17.3 4.3,16.3 4.3,11.7 C4.3,10.4 4.8,9.3 5.5,8.5 C5.4,8.2 5,6.9 5.6,5.3 C5.6,5.3 6.6,5 8.9,6.5 C9.9,6.2 11,6.1 12,6.1 C13,6.1 14.1,6.2 15,6.5 C17.3,5 18.3,5.3 18.3,5.3 C18.9,6.9 18.5,8.2 18.4,8.5 C19.2,9.3 19.6,10.4 19.6,11.7 C19.6,16.3 16.8,17.3 14.1,17.6 C14.6,18 15,18.7 15,19.9 L15,23.3 C15,23.6 15.2,24 15.8,23.9 A12,12 0 0 0 12,0.5 Z</StreamGeometry>
+    <StreamGeometry x:Key="IconFacebook">M24,12 A12,12 0 1 0 10.1,23.9 L10.1,15.5 L7.1,15.5 L7.1,12 L10.1,12 L10.1,9.4 C10.1,6.4 11.9,4.7 14.6,4.7 C15.9,4.7 17.3,4.9 17.3,4.9 L17.3,7.9 L15.8,7.9 C14.3,7.9 13.8,8.8 13.8,9.8 L13.8,12 L17.2,12 L16.7,15.5 L13.8,15.5 L13.8,23.9 A12,12 0 0 0 24,12 Z</StreamGeometry>
+    <StreamGeometry x:Key="IconX">M18.9,1.2 L22.6,1.2 L14.5,10.4 L24,22.9 L16.6,22.9 L10.8,15.3 L4.2,22.9 L0.5,22.9 L9.1,13.1 L0,1.2 L7.6,1.2 L12.8,8.1 Z</StreamGeometry>
+    <StreamGeometry x:Key="IconExternal">M6,3 L13,3 L13,10 M13,3 L5,11</StreamGeometry>
     <StreamGeometry x:Key="IconGear">M19.14,12.94c0.04,-0.3 0.06,-0.61 0.06,-0.94c0,-0.32 -0.02,-0.64 -0.07,-0.94l2.03,-1.58c0.18,-0.14 0.23,-0.41 0.12,-0.61l-1.92,-3.32c-0.12,-0.22 -0.37,-0.29 -0.59,-0.22l-2.39,0.96c-0.5,-0.38 -1.03,-0.7 -1.62,-0.94L14.4,2.81c-0.04,-0.24 -0.24,-0.41 -0.48,-0.41h-3.84c-0.24,0 -0.43,0.17 -0.47,0.41L9.25,5.35C8.66,5.59 8.12,5.92 7.63,6.29L5.24,5.33c-0.22,-0.08 -0.47,0 -0.59,0.22L2.74,8.87C2.62,9.08 2.66,9.34 2.86,9.48l2.03,1.58C4.84,11.36 4.8,11.69 4.8,12s0.02,0.64 0.07,0.94l-2.03,1.58c-0.18,0.14 -0.23,0.41 -0.12,0.61l1.92,3.32c0.12,0.22 0.37,0.29 0.59,0.22l2.39,-0.96c0.5,0.38 1.03,0.7 1.62,0.94l0.36,2.54c0.05,0.24 0.24,0.41 0.48,0.41h3.84c0.24,0 0.44,-0.17 0.47,-0.41l0.36,-2.54c0.59,-0.24 1.13,-0.56 1.62,-0.94l2.39,0.96c0.22,0.08 0.47,0 0.59,-0.22l1.92,-3.32c0.12,-0.22 0.07,-0.47 -0.12,-0.61L19.14,12.94z M12,15.6c-1.98,0 -3.6,-1.62 -3.6,-3.6s1.62,-3.6 3.6,-3.6s3.6,1.62 3.6,3.6S13.98,15.6 12,15.6z</StreamGeometry>
     <StreamGeometry x:Key="IconClip">M21,11 L12,20 C10.3,21.7 7.6,21.7 5.9,20 C4.2,18.3 4.2,15.6 5.9,13.9 L15,4.8 C16.1,3.7 18,3.7 19.1,4.8 C20.2,5.9 20.2,7.8 19.1,8.9 L10,18 C9.4,18.6 8.4,18.6 7.8,18 C7.2,17.4 7.2,16.4 7.8,15.8 L16,7.6</StreamGeometry>
     <StreamGeometry x:Key="IconSend">M22,2 L11,13 M22,2 L15,22 L11,13 L2,9 Z</StreamGeometry>
@@ -44,26 +49,26 @@
     <!-- Pasek tytułu okna: tytuł rozmowy, wybór modelu, odświeżanie i przyciski okna -->
     <Grid Grid.Row="0" Grid.Column="1" ColumnDefinitions="*,Auto,Auto">
       <Border Grid.ColumnSpan="3" Background="Transparent" chrome:WindowDecorationProperties.ElementRole="TitleBar" />
-      <TextBlock Name="ChatTitle" Grid.Column="0" Text="Nowa rozmowa" Foreground="{DynamicResource C_1B1B16}" FontSize="17" FontWeight="Bold"
+      <TextBlock Name="ChatTitle" Grid.Column="0" Text="{loc:Loc Chat.NewTitle}" Foreground="{DynamicResource C_1B1B16}" FontSize="17" FontWeight="Bold"
                  HorizontalAlignment="Left" Margin="8,0,16,0" MaxWidth="520" TextTrimming="CharacterEllipsis" MaxLines="1" VerticalAlignment="Center" IsHitTestVisible="False" />
       <StackPanel Name="CapabilityPanel" IsVisible="False" Width="0" Height="0" />
       <StackPanel Name="TitlebarModelPanel" Grid.Column="1" Orientation="Horizontal" Spacing="2" Margin="0,0,6,0" VerticalAlignment="Center">
         <local:ModelPickerControl Name="ModelPicker" VerticalAlignment="Center" Compact="True" Titlebar="True"
                                   PopupMinWidth="440" PopupPlacement="BottomEdgeAlignedRight" ShowBrandIcon="False" />
         <Button Name="ConnectionButton" Classes="iconBtn" Width="24" Height="24" Click="RefreshModels_Click"
-                ToolTip.Tip="Odśwież listę modeli">
+                ToolTip.Tip="{loc:Loc Titlebar.RefreshModels}">
           <Path Name="ConnectionIcon" Width="13" Height="13" Stretch="Uniform" Stroke="{DynamicResource C_8E8E82}" StrokeThickness="1.8"
                 StrokeLineCap="Round" StrokeJoin="Round" Data="{StaticResource IconRefresh}" />
         </Button>
       </StackPanel>
       <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" Margin="0,0,4,0" VerticalAlignment="Center">
-        <Button Classes="caption minimize" Click="MinimizeWindow_Click" ToolTip.Tip="Minimalizuj" AutomationProperties.Name="Minimalizuj okno">
+        <Button Classes="caption minimize" Click="MinimizeWindow_Click" ToolTip.Tip="{loc:Loc Window.Minimize}" AutomationProperties.Name="{loc:Loc Window.MinimizeAutomation}">
           <Border Width="10" Height="1.4" Background="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" VerticalAlignment="Center" />
         </Button>
-        <Button Name="MaximizeWindowButton" Classes="caption maximize" Click="MaximizeWindow_Click" ToolTip.Tip="Maksymalizuj" AutomationProperties.Name="Maksymalizuj lub przywróć okno">
+        <Button Name="MaximizeWindowButton" Classes="caption maximize" Click="MaximizeWindow_Click" ToolTip.Tip="{loc:Loc Window.Maximize}" AutomationProperties.Name="{loc:Loc Window.MaximizeAutomation}">
           <Path Name="MaximizeWindowIcon" Width="10" Height="10" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.3" Data="M 1,1 L 11,1 L 11,11 L 1,11 Z" />
         </Button>
-        <Button Classes="caption close" Click="CloseWindow_Click" ToolTip.Tip="Zamknij" AutomationProperties.Name="Zamknij aplikację">
+        <Button Classes="caption close" Click="CloseWindow_Click" ToolTip.Tip="{loc:Loc Window.Close}" AutomationProperties.Name="{loc:Loc Window.CloseAutomation}">
           <Path Width="10" Height="10" Stretch="Uniform" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.3" Data="M 1,1 L 11,11 M 11,1 L 1,11" />
         </Button>
       </StackPanel>
@@ -83,22 +88,22 @@
             </StackPanel>
           </StackPanel>
           <Button Name="SettingsButton" Classes="iconBtn" Width="28" Height="28" HorizontalAlignment="Right" VerticalAlignment="Center"
-                  Click="Settings_Click" ToolTip.Tip="Ustawienia" AutomationProperties.Name="Ustawienia">
+                  Click="Settings_Click" ToolTip.Tip="{loc:Loc Settings.Title}" AutomationProperties.Name="{loc:Loc Settings.Title}">
             <Path Width="15" Height="15" Stretch="Uniform" Fill="{DynamicResource C_1B1B16}" Data="{StaticResource IconGear}" />
           </Button>
         </Grid>
 
         <Button Name="NewChatButton" Grid.Row="1" Classes="newchat" Click="NewChat_Click" Height="48" Margin="0,10,0,0" HorizontalAlignment="Stretch"
-                ToolTip.Tip="Nowa rozmowa. Przytrzymaj dłużej (~0,7 s), aby rozpocząć prywatną rozmowę NOIR (niezapisywaną na dysku)."
-                AutomationProperties.HelpText="Przytrzymaj, aby rozpocząć prywatną rozmowę NOIR">
+                ToolTip.Tip="{loc:Loc Sidebar.NewChatTooltip}"
+                AutomationProperties.HelpText="{loc:Loc Sidebar.NewChatHelpText}">
           <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center">
             <TextBlock Text="+" FontSize="19" VerticalAlignment="Center" Foreground="{DynamicResource C_1B1B16}" />
-            <TextBlock Text="Nowa rozmowa" VerticalAlignment="Center" Foreground="{DynamicResource C_1B1B16}" />
+            <TextBlock Text="{loc:Loc Chat.NewTitle}" VerticalAlignment="Center" Foreground="{DynamicResource C_1B1B16}" />
           </StackPanel>
         </Button>
 
         <StackPanel Grid.Row="2" Margin="0,16,0,8">
-          <TextBlock Text="HISTORIA ROZMÓW" FontSize="12" Foreground="{DynamicResource C_7A7A6E}" LetterSpacing="0.8" Margin="4,0,0,0" />
+          <TextBlock Text="{loc:Loc Sidebar.HistoryHeading}" FontSize="12" Foreground="{DynamicResource C_7A7A6E}" LetterSpacing="0.8" Margin="4,0,0,0" />
         </StackPanel>
 
         <ListBox Name="ChatHistoryList" Grid.Row="3" Classes="history" Background="Transparent" BorderThickness="0" Padding="0"
@@ -112,7 +117,7 @@
                 </StackPanel>
                 <Button Grid.Column="0" Classes="iconBtn historyMenu" Tag="{Binding}" Click="ChatHistoryMenu_Click"
                         Width="28" Height="28" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-5,0,0"
-                        Foreground="{DynamicResource C_6F6F63}" ToolTip.Tip="Opcje rozmowy">
+                        Foreground="{DynamicResource C_6F6F63}" ToolTip.Tip="{loc:Loc Sidebar.ChatOptionsTooltip}">
                   <Path Width="15" Height="15" Stretch="Uniform" Fill="{DynamicResource C_6F6F63}" Data="{StaticResource IconMore}" />
                 </Button>
               </Grid>
@@ -140,16 +145,16 @@
                   <TextBlock Text="Lama" FontFamily="{DynamicResource PixelFont}" FontSize="52" FontWeight="Bold" Foreground="{DynamicResource C_7CB342}" />
               </StackPanel>
 
-                <TextBlock Text="Lokalny asystent AI z mocą Ollama" FontSize="17" Foreground="{DynamicResource C_3A3A33}"
+                <TextBlock Text="{loc:Loc Welcome.Tagline}" FontSize="17" Foreground="{DynamicResource C_3A3A33}"
                          HorizontalAlignment="Center" Margin="0,6,0,0" />
 
               <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="10" Margin="0,38,0,0">
                 <Path Width="12" Height="20" Stretch="Uniform" Stroke="{DynamicResource C_7CB342}" StrokeThickness="2.6"
                       StrokeLineCap="Round" StrokeJoin="Round" VerticalAlignment="Center" Data="{StaticResource IconChevron}" />
-                <TextBlock Text="Zacznij nową rozmowę" FontFamily="{DynamicResource PixelFont}" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource C_1B1B16}" VerticalAlignment="Center" />
+                <TextBlock Text="{loc:Loc Welcome.StartTitle}" FontFamily="{DynamicResource PixelFont}" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource C_1B1B16}" VerticalAlignment="Center" />
               </StackPanel>
 
-              <TextBlock Name="WelcomeDescription" Text="Wybierz model u góry i wpisz wiadomość, aby rozpocząć."
+              <TextBlock Name="WelcomeDescription" Text="{loc:Loc Welcome.StartDescription}"
                          FontSize="15" Foreground="{DynamicResource C_5F5F55}" HorizontalAlignment="Center" TextAlignment="Center"
                          TextWrapping="Wrap" Margin="0,10,0,0" MaxWidth="720" />
 
@@ -160,8 +165,8 @@
                     <Grid Name="FolderBar" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,4" IsVisible="False">
                       <Border Grid.Column="0" Classes="floatingPill folderPill" HorizontalAlignment="Left" MaxWidth="520">
                         <Button Name="FolderPathButton" Classes="folderLink" Click="OpenFolderInExplorer_Click"
-                                ToolTip.Tip="Otwórz folder w Eksploratorze plików"
-                                AutomationProperties.Name="Otwórz folder w Eksploratorze plików">
+                                ToolTip.Tip="{loc:Loc Folder.OpenExplorer}"
+                                AutomationProperties.Name="{loc:Loc Folder.OpenExplorer}">
                           <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                             <Path Width="11" Height="11" Stretch="Uniform" Stroke="{DynamicResource C_5E8C2C}" StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round" Data="{StaticResource IconFolder}" VerticalAlignment="Center" Margin="0,3,0,0" />
                             <TextBlock Name="FolderPathText" Foreground="{DynamicResource C_1B1B16}" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxLines="1" MaxWidth="430" />
@@ -169,16 +174,16 @@
                         </Button>
                       </Border>
                       <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                        <Border Classes="floatingPill" ToolTip.Tip="RAG (tryb folderu): przeszukuje wybrany folder oraz dokumenty tekstowe/PDF dołączone w tej rozmowie i dokleja najlepsze fragmenty do zapytania. Nie daje dostępu do zapisu plików — od tego jest Tools i tryb dostępu.">
+                        <Border Classes="floatingPill" ToolTip.Tip="{loc:Loc Folder.RagTooltip}">
                           <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
                             <ToggleSwitch Name="RagToggle" Classes="option" IsChecked="True" />
                             <TextBlock Text="RAG" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource C_1B1B16}" />
                           </StackPanel>
                         </Border>
-                        <Border Name="AccessModePill" Classes="floatingPill" ToolTip.Tip="Tryb pełny: zapis/edycja plików i wysyłka kolejnych promptów z kolejki bez pytania (usuwanie zawsze pyta). Tryb ograniczony: każda taka operacja wymaga zgody.">
+                        <Border Name="AccessModePill" Classes="floatingPill" ToolTip.Tip="{loc:Loc Folder.AccessModeTooltip}">
                           <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
                             <ToggleSwitch Name="AccessModeToggle" Classes="option" IsChecked="False" />
-                            <TextBlock Name="AccessModeLabel" Classes="accessModeLabel" Text="Ograniczony" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource C_1B1B16}" />
+                            <TextBlock Name="AccessModeLabel" Classes="accessModeLabel" Text="{loc:Loc Folder.Restricted}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource C_1B1B16}" />
                           </StackPanel>
                         </Border>
                       </StackPanel>
@@ -188,9 +193,9 @@
                     <Grid ColumnDefinitions="*,Auto">
                       <TextBox Name="MessageInput" Classes="composerInput" Text="" BorderThickness="0" Background="Transparent"
                                MinHeight="40" MaxHeight="140" TextWrapping="Wrap" AcceptsReturn="True" VerticalContentAlignment="Center"
-                               PlaceholderText="Napisz wiadomość…" Margin="0,0,8,0" />
+                               PlaceholderText="{loc:Loc Composer.Placeholder}" Margin="0,0,8,0" />
                       <Button Name="SendButton" Grid.Column="1" Classes="send" Click="Send_Click" Width="48" Height="40"
-                              VerticalAlignment="Center" ToolTip.Tip="Wyślij wiadomość" AutomationProperties.Name="Wyślij wiadomość">
+                              VerticalAlignment="Center" ToolTip.Tip="{loc:Loc Composer.Send}" AutomationProperties.Name="{loc:Loc Composer.Send}">
                         <Panel>
                           <Path Name="SendIcon" Width="19" Height="19" Stretch="Uniform" Stroke="{DynamicResource C_1B1B16}" StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round" Data="{StaticResource IconSend}" />
                           <Path Name="StopIcon" Width="13" Height="13" Stretch="Uniform" Fill="{DynamicResource C_1B1B16}" Data="{StaticResource IconStop}" IsVisible="False" />
@@ -205,31 +210,31 @@
                               HorizontalAlignment="Left" Padding="6,3">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                           <Path Width="15" Height="15" Stretch="Uniform" Stroke="{DynamicResource C_1B1B16}" StrokeThickness="1.7" StrokeLineCap="Round" StrokeJoin="Round" VerticalAlignment="Center" Data="{StaticResource IconClip}" />
-                          <TextBlock Text="Załącz plik" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource C_1B1B16}" />
+                          <TextBlock Text="{loc:Loc Composer.AttachFile}" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource C_1B1B16}" />
                         </StackPanel>
                       </Button>
                       <Button Name="OpenFolderButton" Classes="composerAction" Click="OpenFolder_Click"
-                              HorizontalAlignment="Left" Padding="6,3" ToolTip.Tip="Daj modelowi dostęp do folderu (narzędzia plikowe i RAG)">
+                              HorizontalAlignment="Left" Padding="6,3" ToolTip.Tip="{loc:Loc Composer.OpenFolderTooltip}">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                           <Path Width="15" Height="15" Stretch="Uniform" Stroke="{DynamicResource C_1B1B16}" StrokeThickness="1.7" StrokeLineCap="Round" StrokeJoin="Round" VerticalAlignment="Center" Data="{StaticResource IconFolder}" />
-                          <TextBlock Text="Otwórz folder" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource C_1B1B16}" />
+                          <TextBlock Text="{loc:Loc Composer.OpenFolder}" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource C_1B1B16}" />
                         </StackPanel>
                       </Button>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center" Margin="24,0,0,0">
                       <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                         <ToggleSwitch Name="WebSearchToggle" Classes="option" IsChecked="False"
-                                      ToolTip.Tip="Lokalny model wyszukuje przez DuckDuckGo. Zapytanie trafia do internetu i wymaga modelu z obsługą narzędzi." />
+                                      ToolTip.Tip="{loc:Loc Composer.WebSearchTooltip}" />
                         <TextBlock Name="WebSearchLabel" Text="Web Search" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource C_1B1B16}" />
                       </StackPanel>
                       <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                         <ToggleSwitch Name="ThinkingToggle" Classes="option" IsChecked="False"
-                                      ToolTip.Tip="Osobny tryb rozumowania, dostępny wyłącznie dla modeli, które go obsługują." />
+                                      ToolTip.Tip="{loc:Loc Composer.ThinkingTooltip}" />
                         <TextBlock Name="ThinkingLabel" Text="Thinking" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource C_1B1B16}" />
                       </StackPanel>
                       <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                         <ToggleSwitch Name="ToolsToggle" Classes="option" IsChecked="False"
-                                      ToolTip.Tip="Narzędzia plikowe dla wybranego folderu (odczyt, zapis, edycja, usuwanie)." />
+                                      ToolTip.Tip="{loc:Loc Composer.ToolsTooltip}" />
                         <TextBlock Name="ToolsLabel" Text="Tools" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource C_1B1B16}" />
                       </StackPanel>
                     </StackPanel>
@@ -249,7 +254,7 @@
         <!-- Pływający pasek informacji o folderze/kolejce nad composerem (nie zasłania treści rozmowy) -->
         <!-- Pływający wskaźnik kontekstu w prawym górnym rogu treści czatu -->
         <Border Name="ContextRingHost" Grid.Row="0" HorizontalAlignment="Right" VerticalAlignment="Top"
-                Margin="0,10,16,0" Classes="floatingPill contextPill" ToolTip.Tip="Kontekst rozmowy">
+                Margin="0,10,16,0" Classes="floatingPill contextPill" ToolTip.Tip="{loc:Loc Chat.ContextTooltip}">
           <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
             <TextBlock Name="ContextUsageText" Text="0 tok" FontSize="12" FontWeight="Bold"
                        Foreground="{DynamicResource C_1B1B16}" VerticalAlignment="Center" />
@@ -270,19 +275,19 @@
       <!-- Ustawienia -->
       <Grid Name="SettingsView" IsVisible="False" RowDefinitions="Auto,*">
         <StackPanel Orientation="Horizontal" Margin="34,18,34,10" Spacing="14" VerticalAlignment="Center">
-          <Button Content="←  Wróć do rozmowy" Classes="nav" Click="BackToChat_Click" FontSize="14" Height="36" Padding="10,0" VerticalContentAlignment="Center" />
-          <TextBlock Text="Ustawienia" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource C_1B1B16}" VerticalAlignment="Center" />
+          <Button Name="BackToChatButton" Content="{loc:Loc Settings.BackToChat}" Classes="nav" Click="BackToChat_Click" FontSize="14" Height="36" Padding="10,0" VerticalContentAlignment="Center" />
+          <TextBlock Text="{loc:Loc Settings.Title}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource C_1B1B16}" VerticalAlignment="Center" />
           <TextBlock Name="SettingsStatusText" Foreground="{DynamicResource C_7A7A6E}" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="420" IsVisible="False" />
         </StackPanel>
 
         <Grid Grid.Row="1" ColumnDefinitions="196,*">
           <StackPanel Grid.Column="0" Margin="34,8,10,24" Spacing="4">
-            <Button Name="CategoryGeneralButton" Content="Ogólne" Classes="settingsCategory active" Tag="general" Click="SettingsCategory_Click" />
-            <Button Name="CategoryProfilesButton" Content="Profile" Classes="settingsCategory" Tag="profiles" Click="SettingsCategory_Click" />
-            <Button Name="CategoryModelsButton" Content="Modele i generowanie" Classes="settingsCategory" Tag="models" Click="SettingsCategory_Click" />
-            <Button Name="CategoryConversationButton" Content="Rozmowa" Classes="settingsCategory" Tag="conversation" Click="SettingsCategory_Click" />
-            <Button Name="CategoryHistoryButton" Content="Historia i dane" Classes="settingsCategory" Tag="history" Click="SettingsCategory_Click" />
-            <Button Name="CategoryAboutButton" Content="O aplikacji" Classes="settingsCategory" Tag="about" Click="SettingsCategory_Click" />
+            <Button Name="CategoryGeneralButton" Content="{loc:Loc Settings.Category.General}" Classes="settingsCategory active" Tag="general" Click="SettingsCategory_Click" />
+            <Button Name="CategoryProfilesButton" Content="{loc:Loc Settings.Category.Profiles}" Classes="settingsCategory" Tag="profiles" Click="SettingsCategory_Click" />
+            <Button Name="CategoryModelsButton" Content="{loc:Loc Settings.Category.Models}" Classes="settingsCategory" Tag="models" Click="SettingsCategory_Click" />
+            <Button Name="CategoryConversationButton" Content="{loc:Loc Settings.Category.Conversation}" Classes="settingsCategory" Tag="conversation" Click="SettingsCategory_Click" />
+            <Button Name="CategoryHistoryButton" Content="{loc:Loc Settings.Category.History}" Classes="settingsCategory" Tag="history" Click="SettingsCategory_Click" />
+            <Button Name="CategoryAboutButton" Content="{loc:Loc Settings.Category.About}" Classes="settingsCategory" Tag="about" Click="SettingsCategory_Click" />
           </StackPanel>
 
           <ScrollViewer Grid.Column="1" Margin="10,8,34,26" VerticalScrollBarVisibility="Auto">
@@ -292,8 +297,8 @@
               <StackPanel Name="GeneralPanel" Spacing="14">
                 <Border Classes="card">
                   <StackPanel Spacing="10">
-                    <TextBlock Text="WYGLĄD" Foreground="{DynamicResource C_7A7A6E}" FontSize="11" LetterSpacing="1" />
-                    <TextBlock Text="Motyw aplikacji" Foreground="{DynamicResource C_3A3A33}" FontSize="14" FontWeight="Bold" />
+                    <TextBlock Text="{loc:Loc Settings.Appearance}" Foreground="{DynamicResource C_7A7A6E}" FontSize="11" LetterSpacing="1" />
+                    <TextBlock Text="{loc:Loc Settings.AppTheme}" Foreground="{DynamicResource C_3A3A33}" FontSize="14" FontWeight="Bold" />
                     <ComboBox Name="ThemePicker" SelectedIndex="0" Width="300" HorizontalAlignment="Left" Height="36">
                       <ComboBoxItem Content="RetroLama Light" />
                       <ComboBoxItem Content="RetroLama Dark" />
@@ -302,19 +307,28 @@
                       <ComboBoxItem Content="System (RetroLama)" />
                       <ComboBoxItem Content="System (ModernLama)" />
                     </ComboBox>
-                    <TextBlock Text="Motyw systemowy automatycznie dopasuje jasność do ustawień Windows lub Linux."
+                    <TextBlock Text="{loc:Loc Settings.AppThemeHint}"
                                Foreground="{DynamicResource C_6F6F63}" FontSize="12" TextWrapping="Wrap" />
                   </StackPanel>
                 </Border>
 
                 <Border Classes="card">
                   <StackPanel Spacing="10">
-                    <TextBlock Text="TWÓJ NICK" Foreground="{DynamicResource C_7A7A6E}" FontSize="11" LetterSpacing="1" />
-                    <TextBlock Text="Nick w rozmowach" Foreground="{DynamicResource C_3A3A33}" FontSize="14" FontWeight="Bold" />
-                    <TextBlock Text="Zamiast „Ty” w dymkach Twoich wiadomości pojawi się ta nazwa. Zostaw puste, aby wrócić do „Ty”."
+                    <TextBlock Text="{loc:Loc Settings.LanguageSection}" Foreground="{DynamicResource C_7A7A6E}" FontSize="11" LetterSpacing="1" />
+                    <TextBlock Text="{loc:Loc Settings.LanguageTitle}" Foreground="{DynamicResource C_3A3A33}" FontSize="14" FontWeight="Bold" />
+                    <ComboBox Name="LanguagePicker" Width="300" HorizontalAlignment="Left" Height="36" />
+                    <TextBlock Text="{loc:Loc Settings.LanguageHint}" Foreground="{DynamicResource C_6F6F63}" FontSize="12" TextWrapping="Wrap" />
+                  </StackPanel>
+                </Border>
+
+                <Border Classes="card">
+                  <StackPanel Spacing="10">
+                    <TextBlock Text="{loc:Loc Settings.NicknameSection}" Foreground="{DynamicResource C_7A7A6E}" FontSize="11" LetterSpacing="1" />
+                    <TextBlock Text="{loc:Loc Settings.NicknameTitle}" Foreground="{DynamicResource C_3A3A33}" FontSize="14" FontWeight="Bold" />
+                    <TextBlock Text="{loc:Loc Settings.NicknameDescription}"
                                Foreground="{DynamicResource C_5F5F55}" FontSize="12" TextWrapping="Wrap" />
                     <TextBox Name="NicknameInput" MaxLength="32" Height="36" Width="280" HorizontalAlignment="Left"
-                             PlaceholderText="np. Bartek" ToolTip.Tip="Maksymalnie 32 znaki." />
+                             PlaceholderText="{loc:Loc Settings.NicknamePlaceholder}" ToolTip.Tip="{loc:Loc Settings.NicknameTooltip}" />
                   </StackPanel>
                 </Border>
               </StackPanel>
@@ -323,64 +337,64 @@
               <StackPanel Name="ProfilesPanel" Spacing="14" IsVisible="False">
                 <Border Classes="card">
                   <StackPanel Spacing="14">
-                    <TextBlock Text="PROFILE" Foreground="{DynamicResource C_7A7A6E}" FontSize="11" LetterSpacing="1" />
-                    <TextBlock Text="Profile połączeń" Foreground="{DynamicResource C_3A3A33}" FontSize="14" FontWeight="Bold" />
-                    <TextBlock Text="Włączone profile są wspólne dla czatu — ich modele pojawiają się na liście modeli z nazwą profilu (modele chmurowe dodatkowo z ikoną chmurki). Możesz włączyć wiele profili jednocześnie."
+                    <TextBlock Text="{loc:Loc Settings.ProfilesSection}" Foreground="{DynamicResource C_7A7A6E}" FontSize="11" LetterSpacing="1" />
+                    <TextBlock Text="{loc:Loc Settings.ProfilesTitle}" Foreground="{DynamicResource C_3A3A33}" FontSize="14" FontWeight="Bold" />
+                    <TextBlock Text="{loc:Loc Settings.ProfilesDescription}"
                                Foreground="{DynamicResource C_6F6F63}" FontSize="12" TextWrapping="Wrap" />
 
                     <StackPanel Name="ProfileListPanel" Spacing="0" />
 
-                    <Button Name="AddProfileButton" Content="+ Dodaj profil" Classes="primary" Click="AddProfile_Click"
+                    <Button Name="AddProfileButton" Content="{loc:Loc Settings.AddProfile}" Classes="primary" Click="AddProfile_Click"
                             HorizontalAlignment="Left" Height="36" Padding="14,0" FontSize="13" Margin="0,8,0,0" VerticalContentAlignment="Center" />
 
                     <Border Name="ProfileFormPanel" IsVisible="False" Background="{DynamicResource C_FAFAF5}"
                             BorderBrush="{DynamicResource C_E4E2D8}" BorderThickness="1" CornerRadius="10" Padding="16">
                       <StackPanel Spacing="12">
-                        <TextBlock Name="ProfileFormTitle" Text="Dodaj profil" Foreground="{DynamicResource C_1B1B16}" FontSize="15" FontWeight="Bold" />
+                        <TextBlock Name="ProfileFormTitle" Text="{loc:Loc Settings.ProfileAddTitle}" Foreground="{DynamicResource C_1B1B16}" FontSize="15" FontWeight="Bold" />
                         <Border Height="1" Background="{DynamicResource C_EDEBE0}" />
 
                         <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="10" ColumnSpacing="12">
-                          <TextBlock Text="Nazwa" Foreground="{DynamicResource C_6F6F63}" FontSize="12" VerticalAlignment="Center" />
-                          <TextBox Name="ProfileNameInput" Grid.Column="1" Height="36" MaxLength="60" PlaceholderText="np. Ollama Cloud" />
+                          <TextBlock Text="{loc:Loc Settings.ProfileName}" Foreground="{DynamicResource C_6F6F63}" FontSize="12" VerticalAlignment="Center" />
+                          <TextBox Name="ProfileNameInput" Grid.Column="1" Height="36" MaxLength="60" PlaceholderText="{loc:Loc Settings.ProfileNamePlaceholder}" />
 
-                          <TextBlock Grid.Row="1" Text="Typ" Foreground="{DynamicResource C_6F6F63}" FontSize="12" VerticalAlignment="Center" />
+                          <TextBlock Grid.Row="1" Text="{loc:Loc Settings.ProfileType}" Foreground="{DynamicResource C_6F6F63}" FontSize="12" VerticalAlignment="Center" />
                           <ComboBox Name="ProfileTypePicker" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" Height="36">
-                            <ComboBoxItem Content="Lokalna Ollama" />
-                            <ComboBoxItem Content="Ollama Cloud" />
+                            <ComboBoxItem Content="{loc:Loc Settings.ProfileTypeLocal}" />
+                            <ComboBoxItem Content="{loc:Loc Settings.ProfileTypeCloud}" />
                           </ComboBox>
 
                           <StackPanel Grid.Row="2" Grid.ColumnSpan="2" Spacing="10">
                             <StackPanel Name="ProfileLocalPanel" Spacing="10">
                               <Grid ColumnDefinitions="150,*" ColumnSpacing="12">
-                                <TextBlock Text="Domyślny serwer" Foreground="{DynamicResource C_6F6F63}" FontSize="12" VerticalAlignment="Center" />
+                                <TextBlock Text="{loc:Loc Settings.ProfileDefaultServer}" Foreground="{DynamicResource C_6F6F63}" FontSize="12" VerticalAlignment="Center" />
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                                   <ToggleSwitch Name="ProfileDefaultToggle" Classes="option" IsChecked="True" />
-                                  <TextBlock Text="Użyj domyślnego serwera Ollama" FontSize="14" VerticalAlignment="Center" Foreground="{DynamicResource C_1B1B16}" />
+                                  <TextBlock Text="{loc:Loc Settings.ProfileUseDefaultServer}" FontSize="14" VerticalAlignment="Center" Foreground="{DynamicResource C_1B1B16}" />
                                 </StackPanel>
                               </Grid>
                               <Grid Name="ProfileAddressRow" ColumnDefinitions="150,*" ColumnSpacing="12">
-                                <TextBlock Text="Adres API" Foreground="{DynamicResource C_6F6F63}" FontSize="12" VerticalAlignment="Center" />
+                                <TextBlock Text="{loc:Loc Settings.ProfileApiAddress}" Foreground="{DynamicResource C_6F6F63}" FontSize="12" VerticalAlignment="Center" />
                                 <TextBox Name="ProfileAddressInput" Grid.Column="1" Height="36" PlaceholderText="http://192.168.1.10:11434" />
                               </Grid>
                             </StackPanel>
 
                             <StackPanel Name="ProfileCloudPanel" Spacing="8" IsVisible="False">
                               <Grid ColumnDefinitions="150,*" ColumnSpacing="12">
-                                <TextBlock Text="Adres API" Foreground="{DynamicResource C_6F6F63}" FontSize="12" VerticalAlignment="Center" />
+                                <TextBlock Text="{loc:Loc Settings.ProfileApiAddress}" Foreground="{DynamicResource C_6F6F63}" FontSize="12" VerticalAlignment="Center" />
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                                   <Path Width="14" Height="14" Stretch="Uniform" Fill="{DynamicResource C_3E7CB1}"
                                         Data="M 6,18 C 3.6,18 1.5,16 1.5,13.5 C 1.5,11.2 3.2,9.3 5.5,9 C 6.2,5.9 9,3.5 12.4,3.5 C 16.2,3.5 19.4,6.3 19.8,10 C 21.6,10.7 23,12.4 23,14.5 C 23,16.4 21.5,18 19.6,18 Z" />
-                                  <TextBlock Text="https://ollama.com:443 (stały)" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource C_1B1B16}" VerticalAlignment="Center" />
+                                  <TextBlock Text="{loc:Loc Settings.ProfileCloudAddress}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource C_1B1B16}" VerticalAlignment="Center" />
                                 </StackPanel>
                               </Grid>
                               <Grid ColumnDefinitions="150,*" ColumnSpacing="12">
-                                <TextBlock Text="Klucz API" Foreground="{DynamicResource C_6F6F63}" FontSize="12" VerticalAlignment="Center" />
-                                <TextBox Name="ProfileApiKeyInput" Grid.Column="1" Height="36" PasswordChar="●" PlaceholderText="Klucz z ollama.com/settings/keys" />
+                                <TextBlock Text="{loc:Loc Settings.ProfileApiKey}" Foreground="{DynamicResource C_6F6F63}" FontSize="12" VerticalAlignment="Center" />
+                                <TextBox Name="ProfileApiKeyInput" Grid.Column="1" Height="36" PasswordChar="●" PlaceholderText="{loc:Loc Settings.ProfileApiKeyPlaceholder}" />
                               </Grid>
                               <Grid ColumnDefinitions="150,*" ColumnSpacing="12">
-                                <CheckBox Name="ProfileShowApiKeyCheck" Grid.Column="1" Content="Pokaż klucz" />
+                                <CheckBox Name="ProfileShowApiKeyCheck" Grid.Column="1" Content="{loc:Loc Settings.ProfileShowApiKey}" />
                               </Grid>
-                              <TextBlock Name="ProfileApiKeyHint" Margin="162,0,0,0" Text="Klucz jest opcjonalny — możesz dodać go później."
+                              <TextBlock Name="ProfileApiKeyHint" Margin="162,0,0,0" Text="{loc:Loc Settings.ProfileApiKeyHint}"
                                          Foreground="{DynamicResource C_7A7A6E}" FontSize="11" TextWrapping="Wrap" />
                             </StackPanel>
                           </StackPanel>
@@ -389,12 +403,12 @@
                         <TextBlock Name="ProfileFormStatusText" Foreground="{DynamicResource C_7A7A6E}" FontSize="12" TextWrapping="Wrap" IsVisible="False" />
 
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                          <Button Name="ProfileSaveButton" Content="Zapisz" Classes="primary" Click="ProfileSave_Click" FontSize="13" Height="36" Padding="16,0" VerticalContentAlignment="Center" />
-                          <Button Name="ProfileTestButton" Content="Testuj" Classes="ghost" Click="ProfileTest_Click" FontSize="13" Height="36" Padding="14,0" VerticalContentAlignment="Center" />
-                          <Button Name="ProfileCancelButton" Content="Anuluj" Classes="ghost" Click="ProfileCancel_Click" FontSize="13" Height="36" Padding="14,0" VerticalContentAlignment="Center" />
+                          <Button Name="ProfileSaveButton" Content="{loc:Loc Common.Save}" Classes="primary" Click="ProfileSave_Click" FontSize="13" Height="36" Padding="16,0" VerticalContentAlignment="Center" />
+                          <Button Name="ProfileTestButton" Content="{loc:Loc Settings.ProfileTest}" Classes="ghost" Click="ProfileTest_Click" FontSize="13" Height="36" Padding="14,0" VerticalContentAlignment="Center" />
+                          <Button Name="ProfileCancelButton" Content="{loc:Loc Common.Cancel}" Classes="ghost" Click="ProfileCancel_Click" FontSize="13" Height="36" Padding="14,0" VerticalContentAlignment="Center" />
                         </StackPanel>
 
-                        <TextBlock Name="ProfileFormHint" Text="Wybierz typ profilu, sprawdź adres i zapisz."
+                        <TextBlock Name="ProfileFormHint" Text="{loc:Loc Settings.ProfileFormHint}"
                                    Foreground="{DynamicResource C_7A7A6E}" FontSize="11" TextWrapping="Wrap" />
                       </StackPanel>
                     </Border>
@@ -406,21 +420,21 @@
               <StackPanel Name="ModelsPanel" Spacing="14" IsVisible="False">
                 <Border Classes="card">
                   <StackPanel Spacing="12">
-                    <TextBlock Text="MODELE I GENEROWANIE" Foreground="{DynamicResource C_7A7A6E}" FontSize="11" LetterSpacing="1" />
+                    <TextBlock Text="{loc:Loc Settings.ModelsSection}" Foreground="{DynamicResource C_7A7A6E}" FontSize="11" LetterSpacing="1" />
 
                     <StackPanel Spacing="4">
-                      <TextBlock Text="Model domyślny dla nowej rozmowy" FontSize="12" Foreground="{DynamicResource C_6F6F63}" />
+                      <TextBlock Text="{loc:Loc Settings.DefaultModelTitle}" FontSize="12" Foreground="{DynamicResource C_6F6F63}" />
                       <local:ModelPickerControl Name="DefaultModelPicker" HorizontalAlignment="Left" Width="360" Compact="True"
                                                 AutoOptionText="Automatycznie" PopupMinWidth="420" />
-                      <TextBlock Text="Nowa rozmowa użyje wybranego modelu (profil + model), a gdy będzie niedostępny — pierwszego ulubionego lub pierwszego dostępnego."
+                      <TextBlock Text="{loc:Loc Settings.DefaultModelDescription}"
                                  Foreground="{DynamicResource C_6F6F63}" FontSize="11" TextWrapping="Wrap" />
                     </StackPanel>
 
                     <Border Height="1" Background="{DynamicResource C_EDEBE0}" />
-                    <TextBlock Text="Domyślne ustawienia aplikacji" Foreground="{DynamicResource C_3A3A33}" FontSize="14" FontWeight="Bold" />
+                    <TextBlock Text="{loc:Loc Settings.GenerationDefaultsTitle}" Foreground="{DynamicResource C_3A3A33}" FontSize="14" FontWeight="Bold" />
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
                       <StackPanel Spacing="4">
-                        <TextBlock Text="Limit kontekstu (num_ctx)" FontSize="12" Foreground="{DynamicResource C_6F6F63}" />
+                        <TextBlock Text="{loc:Loc Settings.NumCtxLabel}" FontSize="12" Foreground="{DynamicResource C_6F6F63}" />
                         <ComboBox Name="DefaultNumCtxPicker" HorizontalAlignment="Stretch" Height="36">
                           <ComboBoxItem Content="Auto (Ollama)" />
                           <ComboBoxItem Content="4096" />
@@ -432,45 +446,45 @@
                         </ComboBox>
                       </StackPanel>
                       <StackPanel Grid.Column="1" Spacing="4">
-                        <TextBlock Text="Temperatura (puste = Auto/Ollama)" FontSize="12" Foreground="{DynamicResource C_6F6F63}" />
-                        <TextBox Name="DefaultTemperatureBox" Height="36" PlaceholderText="np. 0.7" />
+                        <TextBlock Text="{loc:Loc Settings.TemperatureLabel}" FontSize="12" Foreground="{DynamicResource C_6F6F63}" />
+                        <TextBox Name="DefaultTemperatureBox" Height="36" PlaceholderText="{loc:Loc Settings.TempPlaceholder}" />
                       </StackPanel>
                     </Grid>
                     <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
                       <StackPanel Spacing="4">
-                        <TextBlock Text="top_p (puste = Auto)" FontSize="12" Foreground="{DynamicResource C_6F6F63}" />
-                        <TextBox Name="DefaultTopPBox" Height="36" PlaceholderText="np. 0.9" />
+                        <TextBlock Text="{loc:Loc Settings.TopPLabel}" FontSize="12" Foreground="{DynamicResource C_6F6F63}" />
+                        <TextBox Name="DefaultTopPBox" Height="36" PlaceholderText="{loc:Loc Settings.TopPPlaceholder}" />
                       </StackPanel>
                       <StackPanel Grid.Column="1" Spacing="4">
-                        <TextBlock Text="top_k (puste = Auto)" FontSize="12" Foreground="{DynamicResource C_6F6F63}" />
-                        <TextBox Name="DefaultTopKBox" Height="36" PlaceholderText="np. 40" />
+                        <TextBlock Text="{loc:Loc Settings.TopKLabel}" FontSize="12" Foreground="{DynamicResource C_6F6F63}" />
+                        <TextBox Name="DefaultTopKBox" Height="36" PlaceholderText="{loc:Loc Settings.TopKPlaceholder}" />
                       </StackPanel>
                       <StackPanel Grid.Column="2" Spacing="4">
-                        <TextBlock Text="seed (puste = Auto)" FontSize="12" Foreground="{DynamicResource C_6F6F63}" />
-                        <TextBox Name="DefaultSeedBox" Height="36" PlaceholderText="np. 42" />
+                        <TextBlock Text="{loc:Loc Settings.SeedLabel}" FontSize="12" Foreground="{DynamicResource C_6F6F63}" />
+                        <TextBox Name="DefaultSeedBox" Height="36" PlaceholderText="{loc:Loc Settings.SeedPlaceholder}" />
                       </StackPanel>
                     </Grid>
-                    <Button Name="SaveGenerationDefaultsButton" Content="Zapisz domyślne" Classes="ghost" Click="SaveGenerationDefaults_Click" HorizontalAlignment="Left" Height="36" Padding="12,0" FontSize="12" VerticalContentAlignment="Center" />
+                    <Button Name="SaveGenerationDefaultsButton" Content="{loc:Loc Settings.SaveDefaults}" Classes="ghost" Click="SaveGenerationDefaults_Click" HorizontalAlignment="Left" Height="36" Padding="12,0" FontSize="12" VerticalContentAlignment="Center" />
 
                     <Border Height="1" Background="{DynamicResource C_EDEBE0}" />
-                    <TextBlock Text="Nadpisania dla modeli" Foreground="{DynamicResource C_3A3A33}" FontSize="14" FontWeight="Bold" />
+                    <TextBlock Text="{loc:Loc Settings.ModelOverridesTitle}" Foreground="{DynamicResource C_3A3A33}" FontSize="14" FontWeight="Bold" />
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                       <local:ModelPickerControl Name="OverrideModelPicker" HorizontalAlignment="Stretch" Compact="True" PopupMinWidth="420" />
-                      <Button Name="EditOverrideButton" Grid.Column="1" Content="Edytuj…" Classes="ghost" Click="EditModelOverride_Click" Height="36" Padding="12,0" FontSize="12" VerticalContentAlignment="Center" />
+                      <Button Name="EditOverrideButton" Grid.Column="1" Content="{loc:Loc Settings.Edit}" Classes="ghost" Click="EditModelOverride_Click" Height="36" Padding="12,0" FontSize="12" VerticalContentAlignment="Center" />
                     </Grid>
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                      <TextBlock Name="OverrideSummaryText" Text="Wybierz model, aby ustawić nadpisanie." FontSize="12"
+                      <TextBlock Name="OverrideSummaryText" Text="{loc:Loc Settings.OverrideSelectModel}" FontSize="12"
                                  Foreground="{DynamicResource C_6F6F63}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                      <Button Name="ClearOverrideButton" Grid.Column="1" Content="Wyczyść" Classes="ghost" Click="ClearModelOverride_Click"
+                      <Button Name="ClearOverrideButton" Grid.Column="1" Content="{loc:Loc Settings.Clear}" Classes="ghost" Click="ClearModelOverride_Click"
                               Height="36" Padding="12,0" FontSize="12" IsVisible="False" VerticalAlignment="Center" VerticalContentAlignment="Center" />
                     </Grid>
-                    <Button Name="OverridesExpanderButton" Content="▸ Nadpisane modele (0)" Classes="ghost" Click="OverridesExpander_Click"
+                    <Button Name="OverridesExpanderButton" Content="{loc:Loc Settings.OverriddenModelsZero}" Classes="ghost" Click="OverridesExpander_Click"
                             HorizontalAlignment="Left" Height="36" Padding="12,0" FontSize="12" VerticalContentAlignment="Center" />
                     <ScrollViewer Name="OverriddenModelsScroll" MaxHeight="180" IsVisible="False"
                                   VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                       <StackPanel Name="OverriddenModelsPanel" Spacing="4" />
                     </ScrollViewer>
-                    <TextBlock Text="Ustawienia są wysyłane tylko w zapytaniach PromptLama — nie zmieniają Ollama ani terminala. Puste pole = wartość dziedziczona."
+                    <TextBlock Text="{loc:Loc Settings.GenerationHint}"
                                Foreground="{DynamicResource C_6F6F63}" FontSize="11" TextWrapping="Wrap" />
                   </StackPanel>
                 </Border>
@@ -480,14 +494,14 @@
               <StackPanel Name="ConversationPanel" Spacing="14" IsVisible="False">
                 <Border Classes="card">
                   <StackPanel Spacing="10">
-                    <TextBlock Text="ROZMOWA" Foreground="{DynamicResource C_7A7A6E}" FontSize="11" LetterSpacing="1" />
-                    <TextBlock Text="Stopka w dymkach wiadomości" Foreground="{DynamicResource C_3A3A33}" FontSize="14" FontWeight="Bold" />
+                    <TextBlock Text="{loc:Loc Settings.ConversationSection}" Foreground="{DynamicResource C_7A7A6E}" FontSize="11" LetterSpacing="1" />
+                    <TextBlock Text="{loc:Loc Settings.MessageFooterTitle}" Foreground="{DynamicResource C_3A3A33}" FontSize="14" FontWeight="Bold" />
                     <StackPanel Spacing="6">
-                      <CheckBox Name="ShowMessageTimeCheck" Content="Pokaż godzinę / datę wiadomości" IsChecked="True" />
-                      <CheckBox Name="ShowMessageStatsCheck" Content="Pokaż tokeny i prędkość odpowiedzi (asystent)" IsChecked="True" />
-                      <CheckBox Name="ShowMessageStatsTooltipCheck" Content="Pokaż szczegóły statystyk w podpowiedzi" IsChecked="False" />
+                      <CheckBox Name="ShowMessageTimeCheck" Content="{loc:Loc Settings.ShowMessageTime}" IsChecked="True" />
+                      <CheckBox Name="ShowMessageStatsCheck" Content="{loc:Loc Settings.ShowMessageStats}" IsChecked="True" />
+                      <CheckBox Name="ShowMessageStatsTooltipCheck" Content="{loc:Loc Settings.ShowMessageStatsTooltip}" IsChecked="False" />
                     </StackPanel>
-                    <TextBlock Text="Odznaczenie obu pierwszych opcji ukrywa stopkę w dymkach."
+                    <TextBlock Text="{loc:Loc Settings.MessageFooterHint}"
                                Foreground="{DynamicResource C_6F6F63}" FontSize="12" TextWrapping="Wrap" />
                   </StackPanel>
                 </Border>
@@ -497,38 +511,97 @@
               <StackPanel Name="HistoryPanel" Spacing="14" IsVisible="False">
                 <Border Classes="card">
                   <StackPanel Spacing="10">
-                    <TextBlock Text="HISTORIA I DANE" Foreground="{DynamicResource C_7A7A6E}" FontSize="11" LetterSpacing="1" />
-                    <TextBlock Text="Twoje rozmowy zostają na tym urządzeniu." Foreground="{DynamicResource C_3A3A33}" FontSize="14" />
+                    <TextBlock Text="{loc:Loc Settings.HistorySection}" Foreground="{DynamicResource C_7A7A6E}" FontSize="11" LetterSpacing="1" />
+                    <TextBlock Text="{loc:Loc Settings.HistoryTitle}" Foreground="{DynamicResource C_3A3A33}" FontSize="14" />
                     <SelectableTextBlock Name="HistoryPathLabel" Foreground="{DynamicResource C_8E8E82}" FontSize="11" TextWrapping="Wrap" />
                     <StackPanel Orientation="Horizontal" Spacing="10">
-                      <Button Content="Eksportuj historię…" Classes="ghost" Click="ExportHistory_Click" Height="36" Padding="14,0" FontSize="13" VerticalContentAlignment="Center" />
-                      <Button Content="Importuj historię…" Classes="ghost" Click="ImportHistory_Click" Height="36" Padding="14,0" FontSize="13" VerticalContentAlignment="Center" />
-                      <Button Content="Wyczyść całą historię" Classes="primary" Click="ClearAllChats_Click" Height="36" Padding="14,0" FontSize="13" VerticalContentAlignment="Center" />
+                      <Button Content="{loc:Loc Settings.ExportHistory}" Classes="ghost" Click="ExportHistory_Click" Height="36" Padding="14,0" FontSize="13" VerticalContentAlignment="Center" />
+                      <Button Content="{loc:Loc Settings.ImportHistory}" Classes="ghost" Click="ImportHistory_Click" Height="36" Padding="14,0" FontSize="13" VerticalContentAlignment="Center" />
+                      <Button Content="{loc:Loc Settings.ClearHistory}" Classes="primary" Click="ClearAllChats_Click" Height="36" Padding="14,0" FontSize="13" VerticalContentAlignment="Center" />
                     </StackPanel>
                   </StackPanel>
                 </Border>
               </StackPanel>
 
               <!-- O APLIKACJI -->
-              <StackPanel Name="AboutPanel" Spacing="14" IsVisible="False">
-                <Border Classes="card">
-                  <StackPanel Spacing="10">
-                    <TextBlock Text="O APLIKACJI" Foreground="{DynamicResource C_7A7A6E}" FontSize="11" LetterSpacing="1" />
-                    <StackPanel Orientation="Horizontal">
-                      <TextBlock Text="Prompt" FontFamily="{DynamicResource PixelFont}" FontSize="21" FontWeight="Bold" Foreground="{DynamicResource C_1B1B16}" />
-                      <TextBlock Text="Lama" FontFamily="{DynamicResource PixelFont}" FontSize="21" FontWeight="Bold" Foreground="{DynamicResource C_7CB342}" />
-                    </StackPanel>
-                    <TextBlock Text="Minimalistyczny desktopowy czat z modelami AI przez Ollama. Rozmowy i ustawienia są przechowywane na Twoim komputerze. Gdy korzystasz z Ollama Cloud, treść rozmów i załączniki są wysyłane do chmury Ollama."
-                               TextWrapping="Wrap" Foreground="{DynamicResource C_5F5F55}" FontSize="13" LineHeight="21" />
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                      <HyperlinkButton Content="bartku.eu" NavigateUri="https://bartku.eu" Foreground="{DynamicResource C_7CB342}" FontSize="12" Padding="0" ToolTip.Tip="https://bartku.eu" />
-                      <TextBlock Text="·" Foreground="{DynamicResource C_8E8E82}" FontSize="12" VerticalAlignment="Center" />
-                      <HyperlinkButton Content="github.bartku.eu" NavigateUri="https://github.bartku.eu" Foreground="{DynamicResource C_7CB342}" FontSize="12" Padding="0" ToolTip.Tip="https://github.bartku.eu" />
-                    </StackPanel>
-                    <TextBlock Text="© BARTKU.EU · Avalonia UI · Windows / Linux" Foreground="{DynamicResource C_8E8E82}" FontSize="11" />
-                    <TextBlock Name="AppVersionText" Foreground="{DynamicResource C_8E8E82}" FontSize="11" TextWrapping="Wrap" />
-                  </StackPanel>
+              <StackPanel Name="AboutPanel" Spacing="12" IsVisible="False">
+                <Border Classes="card" Padding="0" ClipToBounds="True">
+                  <Grid Name="AboutPaneGrid" ColumnDefinitions="1.5*,1,1*" RowDefinitions="*" SizeChanged="AboutPaneGrid_SizeChanged">
+                    <Grid Name="AboutAppPane" Grid.Column="0" Margin="24,20,24,20" RowDefinitions="Auto,Auto,*,Auto">
+                      <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="14">
+                        <Image Name="AboutLogo" Source="/PromptLama_Retro.png" Width="56" Height="56" Stretch="Uniform" VerticalAlignment="Center" />
+                        <StackPanel VerticalAlignment="Center" Spacing="1">
+                          <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Prompt" FontFamily="{DynamicResource PixelFont}" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource C_1B1B16}" />
+                            <TextBlock Text="Lama" FontFamily="{DynamicResource PixelFont}" FontSize="28" FontWeight="Bold" Foreground="{DynamicResource C_7CB342}" />
+                          </StackPanel>
+                          <TextBlock Name="AboutTagline" Text="{loc:Loc Welcome.Tagline}" FontSize="11" Foreground="{DynamicResource C_7A7A6E}" />
+                        </StackPanel>
+                      </StackPanel>
+                      <TextBlock Name="AboutDescription" Grid.Row="1" Margin="0,14,0,0" TextWrapping="Wrap" Foreground="{DynamicResource C_5F5F55}" FontSize="12" LineHeight="20"
+                                 Text="{loc:Loc About.Description}" />
+                      <StackPanel Grid.Row="3" Spacing="12">
+                        <Border Height="1" Background="{DynamicResource C_E4E2D8}" />
+                        <StackPanel Orientation="Horizontal" Spacing="38">
+                          <StackPanel Spacing="3">
+                            <TextBlock Name="AboutVersionLabel" Text="{loc:Loc About.Version}" Foreground="{DynamicResource C_7A7A6E}" FontSize="10" LetterSpacing="1" />
+                            <TextBlock Name="AboutVersionValue" Text="—" Foreground="{DynamicResource C_1B1B16}" FontSize="13.5" FontWeight="Bold" />
+                          </StackPanel>
+                          <StackPanel Spacing="3">
+                            <TextBlock Name="AboutBuildLabel" Text="{loc:Loc About.Build}" Foreground="{DynamicResource C_7A7A6E}" FontSize="10" LetterSpacing="1" />
+                            <TextBlock Name="AboutBuildValue" Text="—" Foreground="{DynamicResource C_1B1B16}" FontSize="13.5" FontWeight="Bold" />
+                          </StackPanel>
+                        </StackPanel>
+                      </StackPanel>
+                    </Grid>
+
+                    <Border Name="AboutSeparator" Grid.Column="1" Background="{DynamicResource C_E4E2D8}" />
+
+                    <Grid Name="AboutCreatorPane" Grid.Column="2" Background="{DynamicResource C_FAFAF5}">
+                      <StackPanel Name="AboutCreatorContent" Margin="24,20,24,20" Spacing="0">
+                        <TextBlock Name="AboutCreatorHeading" Text="{loc:Loc About.Creator}" Foreground="{DynamicResource C_7A7A6E}" FontSize="10" LetterSpacing="1" />
+                        <TextBlock Text="BARTKU.EU" FontFamily="{DynamicResource PixelFont}" FontSize="21" FontWeight="Bold" Foreground="{DynamicResource C_1B1B16}" Margin="0,5,0,0" />
+                        <StackPanel Spacing="6" Margin="0,14,0,0">
+                          <Button Name="AboutWebsiteButton" Classes="aboutLink" Click="AboutLink_Click" Tag="https://bartku.eu" ToolTip.Tip="https://bartku.eu" AutomationProperties.Name="{loc:Loc About.WebsiteAutomation}">
+                            <Grid ColumnDefinitions="14,*,11" ColumnSpacing="8" VerticalAlignment="Center">
+                              <Path Width="14" Height="14" Stretch="Uniform" Stroke="{DynamicResource C_5E8C2C}" StrokeThickness="1.7" StrokeLineCap="Round" StrokeJoin="Round" Data="{StaticResource IconGlobe}" />
+                              <TextBlock Name="AboutWebsiteLabel" Grid.Column="1" Text="{loc:Loc About.Website}" VerticalAlignment="Center" Foreground="{DynamicResource C_3A3A33}" FontSize="11.5" />
+                              <Path Grid.Column="2" Width="11" Height="11" Stretch="Uniform" Stroke="{DynamicResource C_7A7A6E}" StrokeThickness="1.5" StrokeLineCap="Round" StrokeJoin="Round" Data="{StaticResource IconExternal}" />
+                            </Grid>
+                          </Button>
+                          <Button Name="AboutGitHubButton" Classes="aboutLink" Click="AboutLink_Click" Tag="https://github.bartku.eu" ToolTip.Tip="https://github.bartku.eu" AutomationProperties.Name="{loc:Loc About.GitHubAutomation}">
+                            <Grid ColumnDefinitions="14,*,11" ColumnSpacing="8" VerticalAlignment="Center">
+                              <Path Width="14" Height="14" Stretch="Uniform" Fill="{DynamicResource C_5E8C2C}" Data="{StaticResource IconGitHub}" />
+                              <TextBlock Name="AboutGitHubLabel" Grid.Column="1" Text="GitHub" VerticalAlignment="Center" Foreground="{DynamicResource C_3A3A33}" FontSize="11.5" />
+                              <Path Grid.Column="2" Width="11" Height="11" Stretch="Uniform" Stroke="{DynamicResource C_7A7A6E}" StrokeThickness="1.5" StrokeLineCap="Round" StrokeJoin="Round" Data="{StaticResource IconExternal}" />
+                            </Grid>
+                          </Button>
+                          <Border Name="AboutFacebookSlot" Classes="aboutLink soon" ToolTip.Tip="{loc:Loc About.Soon}" AutomationProperties.Name="{loc:Loc About.FacebookAutomation}">
+                            <Grid ColumnDefinitions="14,*,Auto" ColumnSpacing="8" VerticalAlignment="Center">
+                              <Path Width="14" Height="14" Stretch="Uniform" Fill="{DynamicResource C_B3B1A2}" Data="{StaticResource IconFacebook}" />
+                              <TextBlock Name="AboutFacebookLabel" Grid.Column="1" Text="Facebook" VerticalAlignment="Center" Foreground="{DynamicResource C_8E8E82}" FontSize="11.5" />
+                              <TextBlock Name="AboutFacebookSoon" Grid.Column="2" Text="{loc:Loc About.Soon}" VerticalAlignment="Center" Foreground="{DynamicResource C_8E8E82}" FontSize="9.5" />
+                            </Grid>
+                          </Border>
+                          <Border Name="AboutXSlot" Classes="aboutLink soon" ToolTip.Tip="{loc:Loc About.Soon}" AutomationProperties.Name="{loc:Loc About.XAutomation}">
+                            <Grid ColumnDefinitions="14,*,Auto" ColumnSpacing="8" VerticalAlignment="Center">
+                              <Path Width="14" Height="14" Stretch="Uniform" Fill="{DynamicResource C_B3B1A2}" Data="{StaticResource IconX}" />
+                              <TextBlock Name="AboutXLabel" Grid.Column="1" Text="X" VerticalAlignment="Center" Foreground="{DynamicResource C_8E8E82}" FontSize="11.5" />
+                              <TextBlock Name="AboutXSoon" Grid.Column="2" Text="{loc:Loc About.Soon}" VerticalAlignment="Center" Foreground="{DynamicResource C_8E8E82}" FontSize="9.5" />
+                            </Grid>
+                          </Border>
+                        </StackPanel>
+                        <Border Height="1" Background="{DynamicResource C_E4E2D8}" Margin="0,18,0,12" />
+                        <TextBlock Name="AboutCopyrightText" Text="{loc:Loc About.CopyrightShort}" Foreground="{DynamicResource C_7A7A6E}" FontSize="10.5" />
+                      </StackPanel>
+                    </Grid>
+                  </Grid>
                 </Border>
+                <WrapPanel Orientation="Horizontal" Margin="2,0,0,0">
+                  <TextBlock Name="AboutSystemText" Margin="0,0,22,0" Foreground="{DynamicResource C_7A7A6E}" FontSize="10.5" />
+                  <TextBlock Name="AboutRuntimeText" Margin="0,0,22,0" Foreground="{DynamicResource C_7A7A6E}" FontSize="10.5" />
+                  <TextBlock Name="AboutInterfaceText" Foreground="{DynamicResource C_7A7A6E}" FontSize="10.5" />
+                </WrapPanel>
               </StackPanel>
 
             </StackPanel>

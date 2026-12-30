@@ -57,7 +57,7 @@ internal static class PdfAttachmentService
     {
         var pixelBytes = checked(width * height * 4);
         if (bgraPixels.Length < pixelBytes)
-            throw new InvalidDataException("Nie udało się przygotować obrazu strony PDF do OCR.");
+            throw new InvalidDataException(Loc.T("Pdf.PageRenderFailed"));
 
         var bmp = new byte[checked(54 + pixelBytes)];
         bmp[0] = (byte)'B';
@@ -150,7 +150,7 @@ internal static class PdfAttachmentService
             try { process.Start(); }
             catch (System.ComponentModel.Win32Exception exception)
             {
-                throw new InvalidOperationException("OCR na Linuxie wymaga Tesseract. Debian: sudo apt install tesseract-ocr; Fedora: sudo dnf install tesseract.", exception);
+                throw new InvalidOperationException(Loc.T("Pdf.OcrNeedsTesseract"), exception);
             }
             var output = process.StandardOutput.ReadToEndAsync(token);
             var error = process.StandardError.ReadToEndAsync(token);
@@ -163,7 +163,7 @@ internal static class PdfAttachmentService
             }
             var text = await output;
             var details = await error;
-            if (process.ExitCode != 0) throw new InvalidOperationException($"Tesseract nie odczytał strony PDF: {details.Trim()}");
+            if (process.ExitCode != 0) throw new InvalidOperationException(Loc.T("Pdf.TesseractFailed", details.Trim()));
             return text.Trim();
         }
         finally

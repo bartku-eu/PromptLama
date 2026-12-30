@@ -12,7 +12,7 @@ internal static class PlatformServices
     public static void OpenUrl(string url)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https" or "mailto"))
-            throw new InvalidOperationException("Nieobsługiwany rodzaj linku.");
+            throw new InvalidOperationException(Loc.T("Platform.UnsupportedLink"));
         Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
     }
 

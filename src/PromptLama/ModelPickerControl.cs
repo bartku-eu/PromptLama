@@ -48,7 +48,7 @@ public sealed class ModelPickerControl : UserControl
     private HashSet<string> _favoriteKeys = new(StringComparer.OrdinalIgnoreCase);
     private string? _selectedKey;
     private string? _selectedUnavailableLabel;
-    private string _emptyText = "Brak modeli";
+    private string _emptyText = Loc.T("ModelPicker.NoModels");
     private bool _showBrandIcon = true;
     private Control? _customToolTip;
 
@@ -166,12 +166,12 @@ public sealed class ModelPickerControl : UserControl
             Focusable = true
         };
         _trigger.Classes.Add("modelPicker");
-        AutomationProperties.SetName(_trigger, "Wybór modelu");
+        AutomationProperties.SetName(_trigger, Loc.T("ModelPicker.SelectModel"));
         _trigger.Click += (_, _) => TogglePopup();
 
         _searchBox = new TextBox
         {
-            PlaceholderText = "Szukaj modelu lub profilu…",
+            PlaceholderText = Loc.T("ModelPicker.SearchPlaceholder"),
             Height = 34,
             Margin = new Thickness(0, 0, 0, 6),
             VerticalContentAlignment = VerticalAlignment.Center
@@ -262,7 +262,7 @@ public sealed class ModelPickerControl : UserControl
 
     public void SetEmptyText(string? text)
     {
-        _emptyText = string.IsNullOrWhiteSpace(text) ? "Brak modeli" : text;
+        _emptyText = string.IsNullOrWhiteSpace(text) ? Loc.T("ModelPicker.NoModels") : text;
         UpdateTrigger();
     }
 
@@ -295,6 +295,14 @@ public sealed class ModelPickerControl : UserControl
 
     public void FocusTrigger() => _trigger.Focus();
 
+    public void RefreshLanguage()
+    {
+        AutomationProperties.SetName(_trigger, Loc.T("ModelPicker.SelectModel"));
+        _searchBox.PlaceholderText = Loc.T("ModelPicker.SearchPlaceholder");
+        UpdateTrigger();
+        if (_popup.IsOpen) RebuildRows();
+    }
+
     public void RefreshTheme()
     {
         _chevronPath.Stroke = ThemeManager.BrushFor("#1B1B16");
@@ -316,7 +324,7 @@ public sealed class ModelPickerControl : UserControl
     private static bool Matches(ModelChoice choice, string query)
         => choice.Model.Contains(query, StringComparison.OrdinalIgnoreCase)
            || choice.ProfileName.Contains(query, StringComparison.OrdinalIgnoreCase)
-           || (choice.IsCloud && ("chmura cloud".Contains(query, StringComparison.OrdinalIgnoreCase) || query.Contains("chmura", StringComparison.OrdinalIgnoreCase)));
+           || (choice.IsCloud && ("chmura cloud".Contains(query, StringComparison.OrdinalIgnoreCase) || query.Contains("chmura", StringComparison.OrdinalIgnoreCase) || query.Contains("cloud", StringComparison.OrdinalIgnoreCase)));
 
     private void UpdateBrandVisibility()
         => _brandImage.IsVisible = _showBrandIcon && _brandImage.Source is not null;
@@ -326,7 +334,7 @@ public sealed class ModelPickerControl : UserControl
         var choice = SelectedChoice;
         var hasSelection = _selectedKey is not null;
         if (choice is not null) _selectedText.Text = choice.Model;
-        else if (hasSelection) _selectedText.Text = _selectedUnavailableLabel ?? "Model niedostępny";
+        else if (hasSelection) _selectedText.Text = _selectedUnavailableLabel ?? Loc.T("ModelPicker.Unavailable");
         else _selectedText.Text = string.IsNullOrEmpty(AutoOptionText) ? _emptyText : AutoOptionText;
 
         _selectedCloud.IsVisible = choice?.IsCloud == true;
@@ -337,8 +345,8 @@ public sealed class ModelPickerControl : UserControl
         ToolTip.SetTip(_trigger, _customToolTip is not null
             ? null
             : choice is not null
-                ? $"{choice.Model}\nProfil: {choice.ProfileName}{(choice.IsCloud ? " (chmura)" : string.Empty)}\nKliknij, aby zmienić model"
-                : _selectedKey is not null ? _selectedText.Text : "Wybierz model");
+                ? Loc.T("ModelPicker.Tooltip", choice.Model, choice.ProfileName, choice.IsCloud ? Loc.T("ModelPicker.CloudSuffix") : string.Empty)
+                : _selectedKey is not null ? _selectedText.Text : Loc.T("ModelPicker.SelectModelShort"));
     }
 
     private void QueueCapabilitiesTip()
@@ -402,7 +410,7 @@ public sealed class ModelPickerControl : UserControl
         {
             _rowsPanel.Children.Add(new TextBlock
             {
-                Text = hasQuery ? "Brak modeli pasujących do wyszukiwania." : _emptyText,
+                Text = hasQuery ? Loc.T("ModelPicker.NoMatches") : _emptyText,
                 FontSize = 13,
                 Foreground = ThemeManager.BrushFor("#7A7A6E"),
                 Margin = new Thickness(8, 8, 8, 8),
@@ -491,10 +499,10 @@ public sealed class ModelPickerControl : UserControl
         if (isSelected) row.Classes.Add("selected");
         if (choice is not null)
         {
-            var favoriteHint = isFavorite ? "Kliknij prawym przyciskiem, aby usunąć z ulubionych" : "Kliknij prawym przyciskiem, aby dodać do ulubionych";
-            ToolTip.SetTip(row, $"{choice.Model}\nProfil: {choice.ProfileName}{(choice.IsCloud ? " (chmura)" : string.Empty)}\n{favoriteHint}");
+            var favoriteHint = isFavorite ? Loc.T("ModelPicker.FavoriteHintRemove") : Loc.T("ModelPicker.FavoriteHintAdd");
+            ToolTip.SetTip(row, Loc.T("ModelPicker.RowTooltip", choice.Model, choice.ProfileName, choice.IsCloud ? Loc.T("ModelPicker.CloudSuffix") : string.Empty, favoriteHint));
             var menu = new ContextMenu();
-            var favItem = new MenuItem { Header = isFavorite ? "Usuń z ulubionych" : "Dodaj do ulubionych" };
+            var favItem = new MenuItem { Header = isFavorite ? Loc.T("ModelPicker.FavoriteRemove") : Loc.T("ModelPicker.FavoriteAdd") };
             var captured = choice;
             favItem.Click += (_, _) => ToggleFavorite(captured.Key);
             menu.Items.Add(favItem);

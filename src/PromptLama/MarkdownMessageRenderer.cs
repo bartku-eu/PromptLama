@@ -216,7 +216,7 @@ internal sealed class MarkdownMessageRenderer
                     break;
                 case LinkInline link:
                     var label = PlainInlineText(link);
-                    AddLink(destination, string.IsNullOrWhiteSpace(label) ? link.Url ?? "Link" : (link.IsImage ? "Obraz: " : "") + label, link.GetDynamicUrl?.Invoke() ?? link.Url);
+                    AddLink(destination, string.IsNullOrWhiteSpace(label) ? link.Url ?? "Link" : (link.IsImage ? Loc.T("Markdown.ImagePrefix") : "") + label, link.GetDynamicUrl?.Invoke() ?? link.Url);
                     break;
                 case AutolinkInline link:
                     AddLink(destination, link.Url, link.IsEmail ? "mailto:" + link.Url : link.Url);

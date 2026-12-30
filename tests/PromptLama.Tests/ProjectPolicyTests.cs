@@ -228,13 +228,14 @@ public class ProjectPolicyTests
         XNamespace av = "https://github.com/avaloniaui";
         var root = document.Root!;
 
-        var back = root.Descendants(av + "Button").Single(button => ((string?)button.Attribute("Content") ?? string.Empty).Contains("Wróć do rozmowy"));
+        var back = root.Descendants(av + "Button").Single(button => (string?)button.Attribute("Name") == "BackToChatButton");
         Assert.Contains("nav", (string?)back.Attribute("Classes") ?? string.Empty);
         Assert.DoesNotContain("ghost", (string?)back.Attribute("Classes") ?? string.Empty);
         Assert.Equal("36", (string?)back.Attribute("Height"));
 
         ControlElement(root, av, "ComboBox", "ThemePicker", expectedHeight: "36");
         ControlElement(root, av, "TextBox", "NicknameInput", expectedHeight: "36");
+        ControlElement(root, av, "ComboBox", "LanguagePicker", expectedHeight: "36");
         var defaultPicker = root.Descendants().Single(element => (string?)element.Attribute("Name") == "DefaultModelPicker");
         Assert.Equal("True", (string?)defaultPicker.Attribute("Compact"));
         var overridePicker = root.Descendants().Single(element => (string?)element.Attribute("Name") == "OverrideModelPicker");
@@ -252,27 +253,93 @@ public class ProjectPolicyTests
     }
 
     [Fact]
-    public void AboutContract_ListsRealLinksAndCloudDataDisclosure()
+    public void AboutContract_UsesTwoPanePanelWithSeparateMetadataFields()
     {
         var windowPath = Path.Combine(RepoRoot, "src", "PromptLama", "MainWindow.axaml");
         var document = XDocument.Load(windowPath);
         XNamespace av = "https://github.com/avaloniaui";
         var root = document.Root!;
 
-        var links = root.Descendants(av + "HyperlinkButton")
-            .Where(link => ((string?)link.Attribute("NavigateUri") ?? string.Empty).Contains("bartku.eu", StringComparison.OrdinalIgnoreCase))
-            .Select(link => (Content: (string?)link.Attribute("Content"), Uri: (string?)link.Attribute("NavigateUri")))
-            .ToList();
-        Assert.Contains(("bartku.eu", "https://bartku.eu"), links);
-        Assert.Contains(("github.bartku.eu", "https://github.bartku.eu"), links);
+        var aboutPanel = root.Descendants(av + "StackPanel").Single(element => (string?)element.Attribute("Name") == "AboutPanel");
+        var aboutXml = aboutPanel.ToString();
+        Assert.DoesNotContain("261230018", aboutXml);
+        Assert.DoesNotContain("Text=\"RC\"", aboutXml);
+        Assert.DoesNotContain("AppVersionText", aboutXml);
+        Assert.DoesNotContain("bartku.pl", aboutXml);
+        Assert.DoesNotContain("BARTKU Dev Studio", aboutXml);
+        Assert.DoesNotContain("facebook.com", aboutXml);
+        Assert.DoesNotContain("twitter.com", aboutXml);
+        Assert.DoesNotContain("x.com", aboutXml);
+        Assert.DoesNotContain("instagram.com", aboutXml);
+        Assert.DoesNotContain("#", aboutXml); // wyłącznie tokeny motywu z ThemeManager
 
-        var aboutText = string.Join("\n", root.Descendants(av + "TextBlock").Select(item => (string?)item.Attribute("Text") ?? string.Empty));
-        Assert.Contains("© BARTKU.EU", aboutText);
-        Assert.DoesNotContain("BARTKU Dev Studio", aboutText);
-        Assert.DoesNotContain("zostają na Twoim komputerze", aboutText);
-        Assert.DoesNotContain("bartku.pl", aboutText);
-        Assert.Contains("Ollama Cloud", aboutText);
-        Assert.Contains("wysyłane do chmury Ollama", aboutText);
+        var paneGrid = aboutPanel.Descendants(av + "Grid").Single(element => (string?)element.Attribute("Name") == "AboutPaneGrid");
+        Assert.Equal("1.5*,1,1*", (string?)paneGrid.Attribute("ColumnDefinitions"));
+        Assert.Equal("AboutPaneGrid_SizeChanged", (string?)paneGrid.Attribute("SizeChanged"));
+        Assert.Equal("card", (string?)paneGrid.Parent?.Attribute("Classes"));
+        Assert.Equal("0", (string?)paneGrid.Parent?.Attribute("Padding"));
+
+        var appPane = paneGrid.Descendants(av + "Grid").Single(element => (string?)element.Attribute("Name") == "AboutAppPane");
+        Assert.Equal("Auto,Auto,*,Auto", (string?)appPane.Attribute("RowDefinitions"));
+        var logo = appPane.Descendants(av + "Image").Single(element => (string?)element.Attribute("Name") == "AboutLogo");
+        Assert.Equal("56", (string?)logo.Attribute("Width"));
+        Assert.Equal("56", (string?)logo.Attribute("Height"));
+
+        var versionLabel = appPane.Descendants(av + "TextBlock").Single(element => (string?)element.Attribute("Name") == "AboutVersionLabel");
+        var versionValue = appPane.Descendants(av + "TextBlock").Single(element => (string?)element.Attribute("Name") == "AboutVersionValue");
+        var buildLabel = appPane.Descendants(av + "TextBlock").Single(element => (string?)element.Attribute("Name") == "AboutBuildLabel");
+        var buildValue = appPane.Descendants(av + "TextBlock").Single(element => (string?)element.Attribute("Name") == "AboutBuildValue");
+        Assert.NotSame(versionValue.Parent, buildValue.Parent);
+        Assert.NotSame(versionLabel.Parent, buildLabel.Parent);
+        Assert.Equal("—", (string?)versionValue.Attribute("Text"));
+        Assert.Equal("—", (string?)buildValue.Attribute("Text"));
+        Assert.Contains(appPane.Descendants(av + "TextBlock"), block => (string?)block.Attribute("FontFamily") == "{DynamicResource PixelFont}");
+
+        var creatorPane = paneGrid.Descendants(av + "Grid").Single(element => (string?)element.Attribute("Name") == "AboutCreatorPane");
+        var creatorContent = creatorPane.Descendants(av + "StackPanel").Single(element => (string?)element.Attribute("Name") == "AboutCreatorContent");
+        var linkStack = creatorContent.Elements(av + "StackPanel").Single(element => (string?)element.Attribute("Spacing") == "6");
+        var linkNames = linkStack.Elements().Select(element => element.Attribute("Name")?.Value ?? string.Empty).ToArray();
+        Assert.Equal(new[] { "AboutWebsiteButton", "AboutGitHubButton", "AboutFacebookSlot", "AboutXSlot" }, linkNames);
+
+        var website = linkStack.Elements().ElementAt(0);
+        var github = linkStack.Elements().ElementAt(1);
+        Assert.Equal("Button", website.Name.LocalName);
+        Assert.Equal("https://bartku.eu", (string?)website.Attribute("Tag"));
+        Assert.Equal("https://bartku.eu", (string?)website.Attribute("ToolTip.Tip"));
+        Assert.False(string.IsNullOrWhiteSpace((string?)website.Attribute("AutomationProperties.Name")));
+        Assert.True(website.Descendants(av + "Path").Count() >= 2);
+        Assert.Equal("Button", github.Name.LocalName);
+        Assert.Equal("https://github.bartku.eu", (string?)github.Attribute("Tag"));
+        Assert.Equal("https://github.bartku.eu", (string?)github.Attribute("ToolTip.Tip"));
+        Assert.False(string.IsNullOrWhiteSpace((string?)github.Attribute("AutomationProperties.Name")));
+        Assert.True(github.Descendants(av + "Path").Count() >= 2);
+
+        var facebook = linkStack.Elements().ElementAt(2);
+        var x = linkStack.Elements().ElementAt(3);
+        Assert.Equal("Border", facebook.Name.LocalName);
+        Assert.Equal("Border", x.Name.LocalName);
+        Assert.Null(facebook.Attribute("Tag"));
+        Assert.Null(x.Attribute("Tag"));
+        Assert.Equal("{loc:Loc About.Soon}", (string?)facebook.Descendants(av + "TextBlock").Single(element => (string?)element.Attribute("Name") == "AboutFacebookSoon").Attribute("Text"));
+        Assert.Equal("{loc:Loc About.Soon}", (string?)x.Descendants(av + "TextBlock").Single(element => (string?)element.Attribute("Name") == "AboutXSoon").Attribute("Text"));
+        Assert.False(string.IsNullOrWhiteSpace((string?)facebook.Attribute("AutomationProperties.Name")));
+        Assert.False(string.IsNullOrWhiteSpace((string?)x.Attribute("AutomationProperties.Name")));
+
+        Assert.NotNull(creatorContent.Descendants(av + "TextBlock").SingleOrDefault(element => (string?)element.Attribute("Name") == "AboutCopyrightText"));
+        var technical = aboutPanel.Descendants(av + "WrapPanel").Single();
+        Assert.Equal(3, technical.Elements(av + "TextBlock").Count());
+
+        var code = File.ReadAllText(Path.Combine(RepoRoot, "src", "PromptLama", "MainWindow.axaml.cs"));
+        Assert.Contains("AboutLogo.Source = logo", code);
+        Assert.Contains("Loc.T(\"About.Tagline\")", code);
+        Assert.Contains("DateTime.Now.Year", code);
+        Assert.Contains("AboutPaneGrid_SizeChanged", code);
+
+        var styles = XDocument.Load(Path.Combine(RepoRoot, "src", "PromptLama", "App.axaml"));
+        var appStyles = styles.Descendants(av + "Style").ToList();
+        Assert.Contains(appStyles, style => (string?)style.Attribute("Selector") == "Button.aboutLink");
+        Assert.Contains(appStyles, style => (string?)style.Attribute("Selector") == "Button.aboutLink:focus-visible /template/ ContentPresenter#PART_ContentPresenter");
+        Assert.Contains(appStyles, style => (string?)style.Attribute("Selector") == "Border.aboutLink");
     }
 
     private static void ControlElement(XElement root, XNamespace av, string typeName, string name, string expectedHeight)

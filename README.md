@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  Status: <strong>RC</strong> · Build <strong>261230018</strong> · Windows 10/11 x64 · framework-dependent + self-contained
+  Status: <strong>RC</strong> · Build <strong>261230025</strong> · Windows 10/11 x64 · framework-dependent + self-contained
 </p>
 
 <p align="center">
@@ -54,7 +54,7 @@
 - **Folder mode:** read, write, edit and delete files in a selected folder with confirmations in restricted mode; AI file creation and a Markdown renderer with syntax highlighting.
 - **Prompt queue:** queue prompts while generating, edit/remove entries and pause the queue.
 - **NOIR private mode:** the conversation is not saved to history and disappears when the app closes.
-- **Themes:** RetroLama and ModernLama, light/dark and system mode; Polish UI.
+- **Themes & languages:** RetroLama and ModernLama, light/dark and system mode; Polish and English interface with JSON-based translation files for adding more languages.
 - **Local data and privacy:** conversations and settings stay in local app data. Local mode sends data only to the configured Ollama server; with Ollama Cloud, prompts, responses and attachments are sent to `ollama.com`. No telemetry or ads.
 - **History and export:** local history, rename/delete, JSON import/export and conversation export to Markdown or PDF.
 - **Settings:** compact sidebar, flat profile list, uniform 36-DIP form controls, and an About panel with links to `bartku.eu` and `github.bartku.eu`.
@@ -77,28 +77,22 @@ Ollama communication uses the native HTTP API (`/api/tags`, `/api/show`, `/api/c
 
 Building requires the .NET 10 SDK. Running the RC package requires Windows 10/11 x64: the framework-dependent variant needs the .NET 10 Runtime x64 (`Microsoft.NETCore.App`), while the self-contained variant bundles it. Local use needs Ollama with at least one model; cloud use needs an Ollama Cloud account and API key.
 
-## RC package (Build 261230018)
+## Releases
 
-- **Target:** Windows x64, release candidate.
-- **Variants:** `windows-x64-fd` (framework-dependent) and `windows-x64-sc` (self-contained), prepared locally under `artifacts/PromptLama-RC-261230018/` (ignored by Git; `Releases/` is reserved for a publish-ready package on explicit request, and no public GitHub Release was published).
-- **Verification:** built and tested on Linux (27/27 tests, Avalonia.Headless screenshots); real Windows execution is pending owner verification. Linux is not part of this RC package.
+### RC Build 261230025 — Windows x64
 
-```bash
-python3 tools/allocate_build_id.py --phase RC
-dotnet build PromptLama.sln -c Release -p:BuildId=<ID> -p:BuildPhase=RC
-dotnet test tests/PromptLama.Tests/PromptLama.Tests.csproj -c Release --no-build -p:BuildId=<ID> -p:BuildPhase=RC
-```
+| Package | Description | Download |
+| --- | --- | --- |
+| `PromptLama-RC-261230025-windows-x64-framework-dependent.zip` | Framework-dependent — requires .NET 10 Runtime x64 (`Microsoft.NETCore.App`). | [Download](https://github.com/bartku-eu/PromptLama/releases/download/rc-261230025/PromptLama-RC-261230025-windows-x64-framework-dependent.zip) |
+| `PromptLama-RC-261230025-windows-x64-self-contained.zip` | Self-contained — includes the .NET 10 runtime, no .NET installation required. | [Download](https://github.com/bartku-eu/PromptLama/releases/download/rc-261230025/PromptLama-RC-261230025-windows-x64-self-contained.zip) |
 
-```powershell
-pwsh ./tools/build.ps1 -Configuration Release -Phase RC
-# output: artifacts/PromptLama-RC-<BuildID>/ (windows-x64-fd + windows-x64-sc)
-```
+Release notes and SHA-256 checksums: [GitHub Release rc-261230025](https://github.com/bartku-eu/PromptLama/releases/tag/rc-261230025).
 
-App data: `%LOCALAPPDATA%\PromptLama` (Windows) or `~/.local/share/PromptLama` (Linux). In Settings → Profiles choose **Local Ollama** or **Ollama Cloud**, save the profile and select a model in the window title bar. Hover the model selector to see the capabilities tooltip. Local mode sends data only to the configured Ollama server; with Ollama Cloud enabled, prompts, responses, attachments and RAG document fragments are sent to `ollama.com`. The app contains no telemetry or ads.
+Each ZIP contains `PromptLama.exe` for Windows 10/11 x64 (Release build; extract and run). Built and tested on Linux (39/39 tests, Avalonia.Headless screenshots); real Windows execution is pending owner verification. Linux is not part of this RC package. The repository and releases are public.
 
 ## Limitations
 
-- RC Build 261230018 has been built and headless-tested on Linux; real Windows 11 / Surface Go 2 verification is pending. Linux is not part of this RC package. Selected features (Thinking, Web Search, Tools, Vision) depend on model capabilities. Using Ollama Cloud requires trusting `ollama.com` with the API key, prompts and attachments.
+- RC Build 261230025 has been built and headless-tested on Linux; real Windows 11 / Surface Go 2 verification is pending. Linux is not part of this RC package. Selected features (Thinking, Web Search, Tools, Vision) depend on model capabilities. Using Ollama Cloud requires trusting `ollama.com` with the API key, prompts and attachments.
 
 ## Documentation
 

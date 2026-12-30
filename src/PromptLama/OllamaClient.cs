@@ -30,7 +30,7 @@ internal sealed class OllamaClient(HttpClient httpClient)
             think = false,
             messages = new[]
             {
-                new { role = "system", content = "Nadaj rozmowie krótki tytuł po polsku (2–6 słów). Zwróć wyłącznie tytuł, bez cudzysłowów i kropki." },
+                new { role = "system", content = Loc.T("Ollama.TitlePrompt") },
                 new { role = "user", content = prompt.Length > 1200 ? prompt[..1200] : prompt }
             }
         });
@@ -157,7 +157,7 @@ internal sealed class OllamaClient(HttpClient httpClient)
         var answer = new StringBuilder();
         var thinking = new StringBuilder();
         void Report(ChatStreamPhase phase, string status) => onUpdate?.Invoke(new(answer.ToString(), thinking.ToString(), phase, status));
-        Report(ChatStreamPhase.Waiting, "Oczekiwanie na model…");
+        Report(ChatStreamPhase.Waiting, Loc.T("Connection.Waiting"));
         var maxToolRounds = webSearchEnabled || fileToolsEnabled ? 12 : 1;
         for (var attempt = 0; attempt < maxToolRounds; attempt++)
         {
@@ -186,7 +186,7 @@ internal sealed class OllamaClient(HttpClient httpClient)
                 using var document = JsonDocument.Parse(line);
                 var chunk = document.RootElement;
                 if (chunk.TryGetProperty("error", out var error))
-                    throw new InvalidOperationException(error.GetString() ?? "Ollama zgłosiła błąd generowania.");
+                    throw new InvalidOperationException(error.GetString() ?? Loc.T("Ollama.GenerationError"));
                 if (chunk.TryGetProperty("message", out var message))
                 {
                     if (message.TryGetProperty("thinking", out var thought) && thought.ValueKind == JsonValueKind.String && thought.GetString() is { Length: > 0 } thoughtText)
@@ -194,14 +194,14 @@ internal sealed class OllamaClient(HttpClient httpClient)
                         if (roundThinking.Length == 0 && thinking.Length > 0) thinking.AppendLine();
                         roundThinking.Append(thoughtText);
                         thinking.Append(thoughtText);
-                        Report(ChatStreamPhase.Thinking, "Model analizuje…");
+                        Report(ChatStreamPhase.Thinking, Loc.T("Ollama.Analyzing"));
                     }
                     if (message.TryGetProperty("content", out var text) && text.ValueKind == JsonValueKind.String && text.GetString() is { Length: > 0 } answerText)
                     {
                         if (roundContent.Length == 0 && answer.Length > 0) answer.AppendLine().AppendLine();
                         roundContent.Append(answerText);
                         answer.Append(answerText);
-                        Report(ChatStreamPhase.Answering, "Pisanie odpowiedzi…");
+                        Report(ChatStreamPhase.Answering, Loc.T("Ollama.WritingAnswer"));
                     }
                     if (message.TryGetProperty("tool_calls", out var calls) && calls.ValueKind == JsonValueKind.Array)
                         toolCalls.AddRange(calls.EnumerateArray().Select(call => call.Clone()));
@@ -213,15 +213,15 @@ internal sealed class OllamaClient(HttpClient httpClient)
                     break;
                 }
             }
-            if (!done) throw new IOException("Połączenie z Ollama zakończyło się przed ukończeniem odpowiedzi.");
+            if (!done) throw new IOException(Loc.T("Ollama.Incomplete"));
             if (toolCalls.Count == 0)
             {
                 var result = new ChatStreamUpdate(answer.ToString(), thinking.ToString(), ChatStreamPhase.Answering, string.Empty);
-                return string.IsNullOrWhiteSpace(result.MessageText) ? "Model nie zwrócił końcowej odpowiedzi." : result.MessageText;
+                return string.IsNullOrWhiteSpace(result.MessageText) ? Loc.T("Ollama.EmptyResponse") : result.MessageText;
             }
             if (!webSearchEnabled && !fileToolsEnabled)
-                throw new InvalidOperationException("Model wywołał narzędzie, ale narzędzia są wyłączone.");
-            if (attempt == maxToolRounds - 1) throw new InvalidOperationException("Osiągnięto limit kolejnych wywołań narzędzi w tej odpowiedzi.");
+                throw new InvalidOperationException(Loc.T("Ollama.ToolsDisabled"));
+            if (attempt == maxToolRounds - 1) throw new InvalidOperationException(Loc.T("Ollama.ToolLimit"));
             apiMessages.Add(new Dictionary<string, object?>
             {
                 ["role"] = "assistant", ["content"] = roundContent.ToString(),
@@ -236,31 +236,31 @@ internal sealed class OllamaClient(HttpClient httpClient)
                 object toolResult;
                 if (string.Equals(name, "web_search", StringComparison.Ordinal))
                 {
-                    if (!webSearchEnabled) throw new InvalidOperationException("Model wywołał Web Search przy wyłączonej opcji.");
+                    if (!webSearchEnabled) throw new InvalidOperationException(Loc.T("Ollama.WebSearchDisabled"));
                     var query = arguments.ValueKind == JsonValueKind.Object && arguments.TryGetProperty("query", out var queryElement)
                         ? queryElement.GetString() : null;
-                    Report(ChatStreamPhase.Searching, string.IsNullOrWhiteSpace(query) ? "Wyszukiwanie w internecie…" : $"Wyszukiwanie: {query}");
+                    Report(ChatStreamPhase.Searching, string.IsNullOrWhiteSpace(query) ? Loc.T("Ollama.SearchingWeb") : Loc.T("Ollama.SearchingQuery", query));
                     toolResult = await ExecuteWebToolAsync(name, arguments, cancellationToken);
                 }
                 else if (fileToolsEnabled && fileToolExecutor is not null)
                 {
-                    Report(ChatStreamPhase.AnalyzingResults, $"Narzędzie: {name}");
+                    Report(ChatStreamPhase.AnalyzingResults, Loc.T("Ollama.ToolStatus", name));
                     try { toolResult = await fileToolExecutor(name, arguments, cancellationToken); }
                     catch (OperationCanceledException) { throw; }
                     catch (Exception exception) { toolResult = new { error = exception.Message }; }
                 }
                 else
                 {
-                    throw new InvalidOperationException($"Model poprosił o nieobsługiwane narzędzie: {name}.");
+                    throw new InvalidOperationException(Loc.T("Ollama.ToolUnsupported", name));
                 }
                 apiMessages.Add(new Dictionary<string, object?>
                 {
                     ["role"] = "tool", ["tool_name"] = name, ["content"] = JsonSerializer.Serialize(toolResult)
                 });
             }
-            Report(ChatStreamPhase.AnalyzingResults, "Model analizuje wyniki narzędzi…");
+            Report(ChatStreamPhase.AnalyzingResults, Loc.T("Ollama.AnalyzingTools"));
         }
-        throw new InvalidOperationException("Model nie ukończył odpowiedzi.");
+        throw new InvalidOperationException(Loc.T("Ollama.Unfinished"));
     }
 
     private static string CreateSystemContext(bool webSearchEnabled, bool fileToolsEnabled = false, string? extraContext = null)
@@ -270,7 +270,7 @@ internal sealed class OllamaClient(HttpClient httpClient)
         var timeZone = TimeZoneInfo.Local;
         var now = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, timeZone);
         var date = now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        var weekday = now.ToString("dddd", CultureInfo.GetCultureInfo("pl-PL"));
+        var weekday = now.ToString("dddd", Localizer.Instance.CurrentCulture);
         var localTime = now.ToString("HH:mm:ss zzz", CultureInfo.InvariantCulture);
         var context = $"""
             Current date supplied by the PromptLama computer clock: {date} ({weekday}).
@@ -349,12 +349,12 @@ internal sealed class OllamaClient(HttpClient httpClient)
     {
         if (!string.Equals(toolName, "web_search", StringComparison.Ordinal))
         {
-            throw new InvalidOperationException($"Model poprosił o nieobsługiwane narzędzie: {toolName}.");
+            throw new InvalidOperationException(Loc.T("Ollama.ToolUnsupported", toolName));
         }
 
         if (!arguments.TryGetProperty("query", out var queryElement) || queryElement.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(queryElement.GetString()))
         {
-            throw new InvalidOperationException("Model nie podał zapytania do wyszukiwarki.");
+            throw new InvalidOperationException(Loc.T("Ollama.SearchQueryMissing"));
         }
 
         var query = queryElement.GetString()!.Trim();
@@ -368,7 +368,7 @@ internal sealed class OllamaClient(HttpClient httpClient)
         using var response = await httpClient.SendAsync(request, cancellationToken);
         if (response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.Forbidden)
         {
-            throw new InvalidOperationException("DuckDuckGo ograniczyło lub zablokowało wyszukiwanie. Spróbuj ponownie później.");
+            throw new InvalidOperationException(Loc.T("Ollama.SearchBlocked"));
         }
         response.EnsureSuccessStatusCode();
         var html = await response.Content.ReadAsStringAsync(cancellationToken);
@@ -548,6 +548,6 @@ internal sealed record ChatStreamUpdate(string Content, string Thinking, ChatStr
 {
     public string MessageText => string.IsNullOrWhiteSpace(Thinking)
         ? Content
-        : $"Rozumowanie modelu:\n{Thinking.Trim()}\n\nOdpowiedź:\n{Content}";
+        : Loc.T("Ollama.ThinkingAndAnswer", Thinking.Trim(), Content);
 }
 

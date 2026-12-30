@@ -176,8 +176,8 @@ Describe important data entities and relationships where applicable. Do not put 
 - **Required settings:** Serwer Ollama (domyślny/własny), nick, motyw.
 - **Default settings:** localhost:11434, motyw RetroLama Light, nick „Ty”.
 - **Settings persistence:** `settings.json` (atomowy zapis).
-- **Language behaviour:** Obecnie tylko PL (odchylenie; do uzupełnienia).
-- **Additional languages:**
+- **Language behaviour:** Interfejs dwujęzyczny PL/EN z przełącznikiem w Ustawieniach → Ogólne; wybór zapisywany w `settings.json` (`language`), fallback PL.
+- **Additional languages:** Nowe języki przez pliki JSON w `src/PromptLama/Languages/<kod>.json` (lub w folderze `Languages/` obok exe) — wykrywane automatycznie, bez zmian w kodzie; szczegóły w README.
 - **Translation terminology or wording:**
 - **Theme behaviour:** Light, Dark and System (RetroLama/ModernLama + warianty systemowe).
 - **Project-specific theme requirements:** RetroLama/ModernLama × Light/Dark + System.
@@ -186,11 +186,13 @@ List any common setting that should be omitted and explain why.
 
 ## 8. About and creator information
 
-- **Application version/build display:** `AppVersionText` pokazuje `<Phase> · Build <BuildID>` z `AssemblyInformationalVersion` (np. `RC · Build 261230018`).
-- **Creator website:** https://bartku.eu.
-- **GitHub alias:** https://github.bartku.eu.
-- **Facebook:** real URL or placeholder
-- **Instagram:** real URL or placeholder
+- **Application version/build display:** osobne pola `Wersja` i `Build` w panelu „O aplikacji”, wypełniane z `AssemblyInformationalVersion` (`<Phase|SemVer>` + `Build <BuildID>`, np. `RC` i `261230025`); brak sztywnych wartości w XAML.
+- **About panel:** jedna karta 10 DIP z separatorem 1 DIP; lewa część — logo, nazwa, opis, `Wersja`, `Build`; prawa — `Twórca`, `BARTKU.EU`, linki Strona/GitHub/Facebook/X, copyright `© {rok} BARTKU.EU`; pod panelem przyciszona linia `System` / `Środowisko` / `Interfejs`. Poniżej 560 DIP panele układają się pionowo z separatorem poziomym. Standard: `Design.md §5.7` (lokalny `Design.md` nie zawiera tej sekcji — stosowany `rollout/Design-5.7-About-panel.md`).
+- **Creator website:** https://bartku.eu (aktywny link z ikoną, tooltipem i nazwą dostępności).
+- **GitHub alias:** https://github.bartku.eu (aktywny link z ikoną, tooltipem i nazwą dostępności).
+- **Facebook:** nieaktywny slot `wkrótce` / `Coming soon` (brak adresu).
+- **X:** nieaktywny slot `wkrótce` / `Coming soon` (brak adresu).
+- **Instagram:** nieaktywny/nieużywany (brak adresu).
 - **Donations/support:** real URL or placeholder
 - **Credits/third-party acknowledgements:** Avalonia, AvaloniaEdit, Markdig, PdfPig, Docnet, TesseractOCR, SkiaSharp, HarfBuzzSharp (zob. THIRD_PARTY_NOTICES.md).
 
@@ -218,7 +220,7 @@ Explain any material departure from the defaults in `AGENTS.md`.
 
 - **Development environment:** Windows 11 by default (weryfikacja headless na Linux).
 - **Development-stage artifact:** zwykłe buildy publikowane do `artifacts/PromptLama-<Phase>-<BuildID>/` (Windows x64, Release, framework-dependent); `Releases/` tylko dla zatwierdzonych paczek kamieni milowych.
-- **RC (Build 261230018):** Windows x64 only — `artifacts/PromptLama-RC-261230018/windows-x64-fd` i `windows-x64-sc`; zbudowane na Linux, realna weryfikacja Windows u właściciela w toku; Linux poza zakresem tej paczki RC.
+- **RC (Build 261230025):** Windows x64 only — publiczny GitHub Release `rc-261230025` z paczkami ZIP: `Releases/PromptLama-RC-261230025/PromptLama-RC-261230025-windows-x64-framework-dependent.zip` i `...-self-contained.zip`; zbudowane na Linux, realna weryfikacja Windows u właściciela w toku; Linux poza zakresem tej paczki RC. Repozytorium publiczne na polecenie właściciela.
 - **RTM targets:** Windows and Linux (Debian/Fedora) by default (do potwierdzenia).
 - **RTM deployment variants:** framework-dependent and self-contained for Windows x64 and Linux x64, subject to technical support and verification.
 - **Other architectures/platforms:**
@@ -288,8 +290,8 @@ Add, split or rename stages where the project needs it. Each stage must be indep
 
 | Item | Type (known issue / assumption / decision) | Impact | Proposed default or resolution | Owner decision |
 |---|---|---|---|---|
-| Realne uruchomienie Windows dla RC 261230018 | known issue / verification pending | Bramka przed RTM | Właściciel uruchamia `windows-x64-fd` i `windows-x64-sc` na Windows 10/11 x64 | Oczekuje |
-| Linux poza pakietem RC 261230018 | decision | Brak paczki Linux w tym RC | Zbudować w osobnym kroku/RC po wyborze zakresu Linux | Wybrano Windows only na RC |
+| Realne uruchomienie Windows dla RC 261230025 | known issue / verification pending | Bramka przed RTM | Właściciel uruchamia `windows-x64-fd` i `windows-x64-sc` na Windows 10/11 x64 | Oczekuje |
+| Linux poza pakietem RC 261230025 | decision | Brak paczki Linux w tym RC | Zbudować w osobnym kroku/RC po wyborze zakresu Linux | Wybrano Windows only na RC |
 | Brak wersji angielskiej UI | known issue | Tylko język polski | Lokalizacja do uzupełnienia po RC | Świadome odchylenie |
 
 The agent must distinguish facts from assumptions. Ask the owner only about decisions that materially block planning or implementation.
@@ -306,15 +308,16 @@ Record decisions that refine the universal standards.
   - Ikony chmurki i gwiazdki w polu wyboru modelu: wektorowe, wyrównane do tego samego środka pionowego; chmurka 14×11 DIP, gwiazdka 11×11 DIP.
   - Sidebar: pełna wysokość wizualnie, szerokość 284 DIP, margines wewnętrzny lewy/prawy 9/7 DIP; logo 18 DIP (styl favicon) i nazwa 19 DIP w 36-DIP pasku, bez podpisu „Lokalny czat z Ollama”. Przycisk „Nowa rozmowa”: margines górny 10 DIP, `CornerRadius` 12 DIP (Modern 9 DIP). Ustawienia jako ikona (bez podpisu) w prawym górnym rogu sidebara; brak dolnego separatora i stopki.
   - Ustawienia: odstęp menu kategorii–treść 20 DIP (marginesy 10+10), „Wróć do rozmowy” bez ramki (styl `nav`, wysokość 36 DIP), jednolita wysokość kontrolek formularzy **36 DIP** (TextBox, ComboBox, ModelPicker w wariancie `Compact`, przyciski formularzy z paddingiem poziomym i wyśrodkowaniem pionowym), płaska lista profili wewnątrz jednej karty z separatorami 1 DIP zamiast kart w karcie.
+  - Panel „O aplikacji”: dwuczęściowa karta 10 DIP z separatorem 1 DIP, osobne pola `Wersja`/`Build`, aktywny link Strona/GitHub z ikoną/tooltipem/nazwą dostępności, nieaktywne Facebook/X „wkrótce”/„Coming soon”, copyright z bieżącym rokiem, teksty PL/EN wg kultury UI; wąski układ poniżej 560 DIP układa panele pionowo.
   - Okno min. 1080×700 i początkowe 1440×920 (układ compact).
   - Typografia 14–15 DIP zamiast 13.
   - Kontrolki 42–48 DIP.
-  - Brak angielskiej lokalizacji (do uzupełnienia).
+  - Interfejs dwujęzyczny PL/EN (przełącznik w Ustawieniach → Ogólne, zapis w `settings.json`); nowe języki przez pliki `Languages/*.json` wykrywane automatycznie.
 - Explicitly prohibited behaviour:
 - Owner-approved technical choices:
 - Approval required before:
 - Other project-specific instructions:
-  - RC Build 261230018: paczka Windows x64 (framework-dependent + self-contained) w `artifacts/PromptLama-RC-261230018/`, wybrana przez właściciela; Linux poza zakresem. `Releases/` tylko na wyraźne życzenie publikacji.
+  - RC Build 261230025: paczka Windows x64 (framework-dependent + self-contained) opublikowana jako publiczne GitHub Release `rc-261230025` (ZIPy w `Releases/PromptLama-RC-261230025/`); repozytorium publiczne na wyraźne życzenie właściciela.
   - `System.Security.Cryptography.Pkcs` przypięty jawnie do 8.0.2 z powodu ostrzeżeń podatnościowych (GHSA-846f-f764-76mx, GHSA-2fmv-rv2c-59x7).
   - Motywy: RetroLama/ModernLama × Light/Dark + System.
   - Ikona okna zależna od motywu; ikona EXE stała (Modern).
