@@ -218,7 +218,7 @@ Explain any material departure from the defaults in `AGENTS.md`.
 
 - **Development environment:** Windows 11 by default (weryfikacja headless na Linux).
 - **Development-stage artifact:** zwykłe buildy publikowane do `artifacts/PromptLama-<Phase>-<BuildID>/` (Windows x64, Release, framework-dependent); `Releases/` tylko dla zatwierdzonych paczek kamieni milowych.
-- **RC (Build 261230018):** Windows x64 only — `Releases/PromptLama-RC-261230018/windows-x64-fd` i `windows-x64-sc`; zbudowane na Linux, realna weryfikacja Windows u właściciela w toku; Linux poza zakresem tej paczki RC.
+- **RC (Build 261230018):** Windows x64 only — `artifacts/PromptLama-RC-261230018/windows-x64-fd` i `windows-x64-sc`; zbudowane na Linux, realna weryfikacja Windows u właściciela w toku; Linux poza zakresem tej paczki RC.
 - **RTM targets:** Windows and Linux (Debian/Fedora) by default (do potwierdzenia).
 - **RTM deployment variants:** framework-dependent and self-contained for Windows x64 and Linux x64, subject to technical support and verification.
 - **Other architectures/platforms:**
@@ -314,13 +314,13 @@ Record decisions that refine the universal standards.
 - Owner-approved technical choices:
 - Approval required before:
 - Other project-specific instructions:
-  - RC Build 261230018: paczka Windows x64 (framework-dependent + self-contained), wybrana przez właściciela; Linux poza zakresem.
+  - RC Build 261230018: paczka Windows x64 (framework-dependent + self-contained) w `artifacts/PromptLama-RC-261230018/`, wybrana przez właściciela; Linux poza zakresem. `Releases/` tylko na wyraźne życzenie publikacji.
   - `System.Security.Cryptography.Pkcs` przypięty jawnie do 8.0.2 z powodu ostrzeżeń podatnościowych (GHSA-846f-f764-76mx, GHSA-2fmv-rv2c-59x7).
   - Motywy: RetroLama/ModernLama × Light/Dark + System.
   - Ikona okna zależna od motywu; ikona EXE stała (Modern).
   - Dane tylko lokalnie + wybrany serwer Ollama.
   - Historia rozmów i ustawienia w katalogu danych użytkownika.
-  - Zwykłe buildy trafiają wyłącznie do `artifacts/PromptLama-<Phase>-<BuildID>/`; `Releases/` jest tworzone wyłącznie po zgodzie właściciela na paczkę kamienia milowego.
+  - Domyślna lokalizacja wszystkich buildów i paczek, także RC, to `artifacts/PromptLama-<Phase>-<BuildID>/`; dla RC `tools/build.ps1` tworzy warianty `windows-x64-fd` i `windows-x64-sc` w tym folderze. `Releases/` jest tworzone wyłącznie na wyraźne życzenie właściciela dla paczki gotowej do publikacji.
   - `build-state.json` przechowuje pola `date`, `sequence`, `buildId`, `versionCode`, `phase`, `versionName`, `lastResult`; migracja starych pól zachowuje numerację.
 
 A conflict with a universal standard must be raised and approved explicitly; do not silently override it.

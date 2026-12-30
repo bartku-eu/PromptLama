@@ -80,7 +80,7 @@ Do zbudowania wymagany jest .NET 10 SDK. Do uruchomienia paczki RC wymagany jest
 ## Paczka RC (Build 261230018)
 
 - **Cel:** Windows x64, release candidate.
-- **Warianty:** `windows-x64-fd` (framework-dependent) i `windows-x64-sc` (self-contained), przygotowane lokalnie w `Releases/PromptLama-RC-261230018/` (niezacommitowane; repozytorium pozostaje prywatne i nie opublikowano publicznego GitHub Release).
+- **Warianty:** `windows-x64-fd` (framework-dependent) i `windows-x64-sc` (self-contained), przygotowane lokalnie w `artifacts/PromptLama-RC-261230018/` (ignorowane przez Git; `Releases/` jest zarezerwowane na paczkę gotową do publikacji na wyraźne życzenie, a publicznego GitHub Release nie opublikowano).
 - **Weryfikacja:** zbudowane i przetestowane na Linuxie (27/27 testów, zrzuty Avalonia.Headless); realne uruchomienie na Windows oczekuje na potwierdzenie właściciela. Linux nie jest częścią tej paczki RC.
 
 ```bash
@@ -91,7 +91,7 @@ dotnet test tests/PromptLama.Tests/PromptLama.Tests.csproj -c Release --no-build
 
 ```powershell
 pwsh ./tools/build.ps1 -Configuration Release -Phase RC
-# wynik: artifacts/PromptLama-RC-<BuildID>/ (nigdy Releases/)
+# wynik: artifacts/PromptLama-RC-<BuildID>/ (windows-x64-fd + windows-x64-sc)
 ```
 
 Dane aplikacji: `%LOCALAPPDATA%\PromptLama` (Windows) lub `~/.local/share/PromptLama` (Linux). W Ustawieniach → Profile wybierz typ **Lokalna Ollama** albo **Ollama Cloud**, zapisz profil i wybierz model w pasku tytułu okna. Najedź na wybór modelu, aby zobaczyć tooltip z możliwościami. Tryb lokalny nie wysyła danych poza wskazany serwer Ollama; po włączeniu Ollama Cloud prompty, odpowiedzi, załączniki i fragmenty dokumentów z RAG są przesyłane do `ollama.com`. Aplikacja nie zawiera telemetrii ani reklam.

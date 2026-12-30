@@ -80,7 +80,7 @@ Building requires the .NET 10 SDK. Running the RC package requires Windows 10/11
 ## RC package (Build 261230018)
 
 - **Target:** Windows x64, release candidate.
-- **Variants:** `windows-x64-fd` (framework-dependent) and `windows-x64-sc` (self-contained), prepared locally under `Releases/PromptLama-RC-261230018/` (not committed; repository remains private and no public GitHub Release was published).
+- **Variants:** `windows-x64-fd` (framework-dependent) and `windows-x64-sc` (self-contained), prepared locally under `artifacts/PromptLama-RC-261230018/` (ignored by Git; `Releases/` is reserved for a publish-ready package on explicit request, and no public GitHub Release was published).
 - **Verification:** built and tested on Linux (27/27 tests, Avalonia.Headless screenshots); real Windows execution is pending owner verification. Linux is not part of this RC package.
 
 ```bash
@@ -91,7 +91,7 @@ dotnet test tests/PromptLama.Tests/PromptLama.Tests.csproj -c Release --no-build
 
 ```powershell
 pwsh ./tools/build.ps1 -Configuration Release -Phase RC
-# output: artifacts/PromptLama-RC-<BuildID>/ (never Releases/)
+# output: artifacts/PromptLama-RC-<BuildID>/ (windows-x64-fd + windows-x64-sc)
 ```
 
 App data: `%LOCALAPPDATA%\PromptLama` (Windows) or `~/.local/share/PromptLama` (Linux). In Settings → Profiles choose **Local Ollama** or **Ollama Cloud**, save the profile and select a model in the window title bar. Hover the model selector to see the capabilities tooltip. Local mode sends data only to the configured Ollama server; with Ollama Cloud enabled, prompts, responses, attachments and RAG document fragments are sent to `ollama.com`. The app contains no telemetry or ads.

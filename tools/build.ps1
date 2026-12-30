@@ -17,8 +17,20 @@ New-Item -ItemType Directory -Path (Split-Path -Parent $artifact) -Force | Out-N
 Write-Host "PromptLama $Phase Build $buildId -> $artifact"
 Push-Location $root
 try {
-  dotnet publish "src/PromptLama/PromptLama.csproj" -c $Configuration -r $Runtime --self-contained false -p:BuildId=$buildId -p:BuildPhase=$Phase -o $artifact
-  $ok = $LASTEXITCODE -eq 0
+  if ($Phase -eq "RC") {
+    $fdDir = Join-Path $artifact "windows-x64-fd"
+    $scDir = Join-Path $artifact "windows-x64-sc"
+    New-Item -ItemType Directory -Path $artifact -Force | Out-Null
+    dotnet publish "src/PromptLama/PromptLama.csproj" -c $Configuration -r $Runtime --self-contained false -p:BuildId=$buildId -p:BuildPhase=$Phase -o $fdDir
+    $ok = $LASTEXITCODE -eq 0
+    if ($ok) {
+      dotnet publish "src/PromptLama/PromptLama.csproj" -c $Configuration -r $Runtime --self-contained true -p:BuildId=$buildId -p:BuildPhase=$Phase -o $scDir
+      $ok = $LASTEXITCODE -eq 0
+    }
+  } else {
+    dotnet publish "src/PromptLama/PromptLama.csproj" -c $Configuration -r $Runtime --self-contained false -p:BuildId=$buildId -p:BuildPhase=$Phase -o $artifact
+    $ok = $LASTEXITCODE -eq 0
+  }
   if (-not $ok -and (Test-Path -LiteralPath $artifact)) { Remove-Item -LiteralPath $artifact -Recurse -Force }
   Add-Content (Join-Path $root "builds.log") ("{0} {1} {2} {3} {4}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"), $buildId, $Phase, $Configuration, $(if ($ok) { "PASS" } else { "FAIL" }))
   if (-not $ok) { exit 1 }
